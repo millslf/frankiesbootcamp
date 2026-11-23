@@ -128,6 +128,32 @@ class CompetitionSetupServiceTest {
         assertEquals(0, dbService.createCompetitionWithAdminCount);
     }
 
+    @Test
+    void competitionNamesCannotCarryMarkupOrBeHuge() {
+        FakeCompetitionDbService dbService = new FakeCompetitionDbService();
+        CompetitionSetupService service = new CompetitionSetupService(dbService, athleteRefresh);
+
+        for (String bad : new String[]{"<script>alert(1)</script>", "Nice <b>name</b>", "a>b", "line\nbreak", "tab\there"}) {
+            assertThrows(IllegalArgumentException.class, () -> service.createCompetitionAndJoin(
+                    athlete("athlete-1", 18.0), bad, "Australia/Sydney", "2026-07-01", null, "25"), bad);
+        }
+        String tooLong = "x".repeat(CompetitionSetupService.MAX_COMPETITION_NAME_LENGTH + 1);
+        assertThrows(IllegalArgumentException.class, () -> service.createCompetitionAndJoin(
+                athlete("athlete-1", 18.0), tooLong, "Australia/Sydney", "2026-07-01", null, "25"));
+        assertEquals(0, dbService.createCompetitionWithAdminCount, "nothing is created for a refused name");
+    }
+
+    @Test
+    void ordinaryNamesWithApostrophesAmpersandsAndAccentsAreFine() throws Exception {
+        FakeCompetitionDbService dbService = new FakeCompetitionDbService();
+        CompetitionSetupService service = new CompetitionSetupService(dbService, athleteRefresh);
+
+        service.createCompetitionAndJoin(athlete("athlete-1", 18.0), "Fran's Bootcamp & Friends 2026 (Wêreld)", "Australia/Sydney", "2026-07-01", null, "25");
+        service.createCompetitionAndJoin(athlete("athlete-1", 18.0), "x".repeat(CompetitionSetupService.MAX_COMPETITION_NAME_LENGTH), "Australia/Sydney", "2026-07-01", null, "25");
+
+        assertEquals(2, dbService.createCompetitionWithAdminCount);
+    }
+
     private static BootcampAthlete athlete(String athleteId, Double goal) {
         BootcampAthlete athlete = new BootcampAthlete();
         athlete.setId(athleteId);

@@ -27,7 +27,7 @@
                 <div class="card-body p-4 p-md-5">
                     <div class="text-center mb-4">
                         <div class="display-5 text-primary mb-3"><i class="bi bi-flag"></i></div>
-                        <h1 class="h3 mb-3">One more step, <%= displayName %></h1>
+                        <h1 class="h3 mb-3">One more step, <%= com.frankies.bootcamp.util.HtmlText.escape(displayName) %></h1>
                         <p class="text-muted mb-0">
                             Your account is authenticated and linked to Strava, but you are not in an active competition yet.
                         </p>

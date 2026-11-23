@@ -36,9 +36,9 @@
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4 p-md-5 text-center">
                     <div class="display-5 text-primary mb-3"><i class="bi bi-calendar-event"></i></div>
-                    <h1 class="h3 mb-3">You are in, <%= displayName %></h1>
+                    <h1 class="h3 mb-3">You are in, <%= com.frankies.bootcamp.util.HtmlText.escape(displayName) %></h1>
                     <p class="text-muted mb-4">
-                        <strong><%= competitionName %></strong> has not started yet. This competition begins on <strong><%= startLabel %></strong>.
+                        <strong><%= com.frankies.bootcamp.util.HtmlText.escape(competitionName) %></strong> has not started yet. This competition begins on <strong><%= startLabel %></strong>.
                     </p>
 
                     <div class="alert alert-info" role="alert">

@@ -482,7 +482,7 @@ public class AthleteHistoryServlet extends BootcampServlet {
         StringBuilder html = new StringBuilder();
         html.append("<details class='competition-timing-summary'>")
                 .append("<summary>")
-                .append("<span><strong>").append(competition.getName()).append("</strong></span>")
+                .append("<span><strong>").append(com.frankies.bootcamp.util.HtmlText.escape(competition.getName())).append("</strong></span>")
                 .append("<span>Runs ").append(startDate.format(DATE_FORMATTER));
         if (endDate != null) {
             html.append(" to ").append(endDate.format(DATE_FORMATTER));

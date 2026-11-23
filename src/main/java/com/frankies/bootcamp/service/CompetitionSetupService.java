@@ -19,6 +19,7 @@ import java.util.List;
 @ApplicationScoped
 public class CompetitionSetupService {
     private static final ZoneId DEFAULT_ZONE = ZoneId.of("Australia/Sydney");
+    static final int MAX_COMPETITION_NAME_LENGTH = 80;
 
     interface CompetitionRepository {
         List<CompetitionSummaryView> listJoinableCompetitions(String athleteId) throws SQLException;
@@ -112,6 +113,12 @@ public class CompetitionSetupService {
         String trimmedName = trimToNull(competitionName);
         if (trimmedName == null) {
             throw new IllegalArgumentException("Competition name is required.");
+        }
+        if (trimmedName.length() > MAX_COMPETITION_NAME_LENGTH) {
+            throw new IllegalArgumentException("Competition name is too long (at most " + MAX_COMPETITION_NAME_LENGTH + " characters).");
+        }
+        if (trimmedName.matches("(?s).*[<>\\p{Cntrl}].*")) {
+            throw new IllegalArgumentException("Competition name cannot contain < or > or control characters.");
         }
 
         String resolvedTimezone = trimToNull(timezone);

@@ -43,7 +43,7 @@
                 <div class="card-body p-4 p-md-5">
                     <div class="text-center mb-4">
                         <div class="display-5 text-primary mb-3"><i class="bi bi-clock-history"></i></div>
-                        <h1 class="h3 mb-3">No active competition right now, <%= displayName %></h1>
+                        <h1 class="h3 mb-3">No active competition right now, <%= com.frankies.bootcamp.util.HtmlText.escape(displayName) %></h1>
                         <p class="text-muted mb-0">
                             You are not in a current active competition, but you do have previous competitions.
                         </p>
@@ -57,7 +57,7 @@
                         %>
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="fw-semibold"><%= competition.getName() %></div>
+                                <div class="fw-semibold"><%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %></div>
                                 <div class="text-muted small">Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
                             <a class="btn btn-sm btn-outline-primary" href="<%=pageContextPath%>/app/select-competition?competitionId=<%= competition.getId() %>">View outcome</a>

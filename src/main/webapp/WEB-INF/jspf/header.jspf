@@ -173,7 +173,7 @@
                                 <li>
                                     <a class="dropdown-item <%= headerSelectedCompetitionId != null && headerSelectedCompetitionId == headerActiveCompetition.getId() ? "active" : "" %>"
                                        href="<%=ctx%>/app/select-competition?competitionId=<%= headerActiveCompetition.getId() %>&returnTo=/app/">
-                                        <%= headerActiveCompetition.getName() %>
+                                        <%= com.frankies.bootcamp.util.HtmlText.escape(headerActiveCompetition.getName()) %>
                                     </a>
                                 </li>
                                 <% } %>
@@ -190,7 +190,7 @@
                                 <li>
                                     <a class="dropdown-item <%= headerSelectedCompetitionId != null && headerSelectedCompetitionId == headerPastCompetition.getId() ? "active" : "" %>"
                                        href="<%=ctx%>/app/select-competition?competitionId=<%= headerPastCompetition.getId() %>&returnTo=/app/">
-                                        <%= headerPastCompetition.getName() %>
+                                        <%= com.frankies.bootcamp.util.HtmlText.escape(headerPastCompetition.getName()) %>
                                     </a>
                                 </li>
                                 <% } %>

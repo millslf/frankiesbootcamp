@@ -145,7 +145,7 @@
                             <div class="list-group">
                                 <% for (CompetitionInvitationView invitation : pendingInvitations) { %>
                                 <div class="list-group-item">
-                                    <div class="fw-semibold"><%= invitation.getCompetitionName() %></div>
+                                    <div class="fw-semibold"><%= com.frankies.bootcamp.util.HtmlText.escape(invitation.getCompetitionName()) %></div>
                                     <div class="text-muted small">
                                         <% if (invitation.getInvitedUserId() != null && !invitation.getInvitedUserId().isBlank()) { %>
                                         This invite is linked to your account.

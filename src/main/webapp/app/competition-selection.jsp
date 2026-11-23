@@ -53,7 +53,7 @@
                 <div class="card-body p-4 p-md-5">
                     <div class="text-center mb-4">
                         <div class="display-5 text-primary mb-3"><i class="bi bi-list-check"></i></div>
-                        <h1 class="h3 mb-3">Manage your competitions, <%= displayName %></h1>
+                        <h1 class="h3 mb-3">Manage your competitions, <%= com.frankies.bootcamp.util.HtmlText.escape(displayName) %></h1>
                         <p class="text-muted mb-0">
                             Pick which competition context you want to view now. Current competitions affect your active dashboard; past competitions show historical outcomes.
                         </p>
@@ -74,7 +74,7 @@
                         %>
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="fw-semibold"><%= competition.getName() %></div>
+                                <div class="fw-semibold"><%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %></div>
                                 <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
@@ -85,10 +85,10 @@
                                 <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-loading-submit="true" data-loading-message="Ending competition...">
                                     <input type="hidden" name="action" value="end">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
-                                    <button type="submit" class="btn btn-sm btn-outline-dark" onclick="return confirm('End <%= competition.getName() %>?');">End competition</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-dark" onclick="return confirm('End <%= com.frankies.bootcamp.util.HtmlText.jsInAttribute(competition.getName()) %>?');">End competition</button>
                                 </form>
                                 <% } %>
-                                <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" onsubmit="return confirm('Leave <%= competition.getName() %>?');" data-loading-submit="true" data-loading-message="Leaving competition...">
+                                <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" onsubmit="return confirm('Leave <%= com.frankies.bootcamp.util.HtmlText.jsInAttribute(competition.getName()) %>?');" data-loading-submit="true" data-loading-message="Leaving competition...">
                                     <input type="hidden" name="action" value="leave">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Leave</button>
@@ -110,7 +110,7 @@
                         %>
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="fw-semibold"><%= competition.getName() %></div>
+                                <div class="fw-semibold"><%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %></div>
                                 <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
@@ -121,7 +121,7 @@
                                 <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-loading-submit="true" data-loading-message="Ending competition...">
                                     <input type="hidden" name="action" value="end">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
-                                    <button type="submit" class="btn btn-sm btn-outline-dark" onclick="return confirm('End <%= competition.getName() %>?');">End competition</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-dark" onclick="return confirm('End <%= com.frankies.bootcamp.util.HtmlText.jsInAttribute(competition.getName()) %>?');">End competition</button>
                                 </form>
                                 <% } %>
                             </div>
@@ -141,7 +141,7 @@
                         %>
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="fw-semibold"><%= competition.getName() %></div>
+                                <div class="fw-semibold"><%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %></div>
                                 <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Open for joining. Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
@@ -167,7 +167,7 @@
                         %>
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="fw-semibold"><%= competition.getName() %></div>
+                                <div class="fw-semibold"><%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %></div>
                                 <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>

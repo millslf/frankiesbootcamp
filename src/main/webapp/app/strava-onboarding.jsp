@@ -27,7 +27,7 @@
                         <div class="display-5 text-primary mb-3"><i class="bi bi-link-45deg"></i></div>
                         <h1 class="h3 mb-3">Link your Strava account</h1>
                         <p class="text-muted mb-0">
-                            You are signed in as <strong><%= displayName %></strong>, but your Bootcamp account is not linked to Strava yet.
+                            You are signed in as <strong><%= com.frankies.bootcamp.util.HtmlText.escape(displayName) %></strong>, but your Bootcamp account is not linked to Strava yet.
                         </p>
                     </div>
 
