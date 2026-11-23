@@ -22,6 +22,7 @@
     List<CompetitionSummaryView> upcomingCompetitions = upcomingCompetitionsAttr instanceof List<?> ? (List<CompetitionSummaryView>) upcomingCompetitionsAttr : List.of();
     java.util.Set<Long> managedCompetitionIds = managedCompetitionIdsAttr instanceof java.util.Set<?> ? (java.util.Set<Long>) managedCompetitionIdsAttr : java.util.Set.of();
     boolean selectedCompetitionAdmin = selectedCompetitionAdminAttr instanceof Boolean && (Boolean) selectedCompetitionAdminAttr;
+    java.util.Map<Long, String> sportLabels = request.getAttribute("competitionSportLabels") instanceof java.util.Map<?, ?> ? (java.util.Map<Long, String>) request.getAttribute("competitionSportLabels") : java.util.Map.of();
     String leaveError = request.getParameter("leaveError");
     String leaveErrorMessage = "last-admin".equals(leaveError) ? "You are the last admin for this competition."
             : "delete-has-members".equals(leaveError) ? "You can only delete a competition while you are its only member. End it instead to keep everyone's history."
@@ -74,6 +75,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
                                 <div class="fw-semibold"><%= competition.getName() %></div>
+                                <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
                             <div class="d-flex gap-2 flex-wrap">
@@ -109,6 +111,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
                                 <div class="fw-semibold"><%= competition.getName() %></div>
+                                <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
                             <div class="d-flex gap-2 flex-wrap">
@@ -139,6 +142,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
                                 <div class="fw-semibold"><%= competition.getName() %></div>
+                                <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Open for joining. Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
                             <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-loading-submit="true" data-loading-message="<%= pendingInviteCompetitionIds.contains(competition.getId()) ? "Accepting invite..." : "Joining competition..." %>">
@@ -164,6 +168,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-start">
                             <div>
                                 <div class="fw-semibold"><%= competition.getName() %></div>
+                                <% String sportsLine = sportLabels.get(competition.getId()); if (sportsLine != null) { %><div class="text-muted small">Counts only: <%= sportsLine.replace("&", "&amp;").replace("<", "&lt;") %></div><% } %>
                                 <div class="text-muted small">Start: <%= startLabel %> | End: <%= endLabel %></div>
                             </div>
                             <a class="btn btn-sm btn-outline-secondary" href="<%=pageContextPath%>/app/select-competition?competitionId=<%= competition.getId() %>">View outcome</a>

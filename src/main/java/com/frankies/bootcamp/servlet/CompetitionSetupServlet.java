@@ -86,7 +86,8 @@ public class CompetitionSetupServlet extends HttpServlet {
                         req.getParameter("timezone"),
                         req.getParameter("startDate"),
                         req.getParameter("endDate"),
-                        req.getParameter("startingGoal")
+                        req.getParameter("startingGoal"),
+                        req.getParameterValues("eligibleSports") == null ? null : java.util.Arrays.asList(req.getParameterValues("eligibleSports"))
                 );
                 authSessionService.setSelectedCompetitionId(req, competitionId);
                 req.getSession().removeAttribute("competitionSetupCreateInFlight");

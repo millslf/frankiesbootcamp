@@ -67,6 +67,7 @@ public class DBService {
                             ")"
             );
 
+            ensureCompetitionEligibleSportsColumn(connection, statement);
             ensureDefaultCompetition(connection);
 
             statement.execute(
@@ -346,6 +347,12 @@ public class DBService {
 
         if (!indexExists(connection, "athletes", "idx_athletes_user_id")) {
             statement.execute("CREATE INDEX idx_athletes_user_id ON athletes(user_id)");
+        }
+    }
+
+    private void ensureCompetitionEligibleSportsColumn(Connection connection, Statement statement) throws SQLException {
+        if (!columnExists(connection, "competitions", "eligible_sports")) {
+            statement.execute("ALTER TABLE competitions ADD COLUMN eligible_sports VARCHAR(1000) NULL");
         }
     }
 
@@ -949,12 +956,23 @@ public class DBService {
                                            Long endTimestamp,
                                            String athleteId,
                                            double startingGoal) throws SQLException {
+        return createCompetitionWithAdmin(name, timezone, startTimestamp, endTimestamp, athleteId, startingGoal, null);
+    }
+
+    /** @param eligibleSports the stored sport list (see EligibleSports), or null for all sports */
+    public long createCompetitionWithAdmin(String name,
+                                           String timezone,
+                                           long startTimestamp,
+                                           Long endTimestamp,
+                                           String athleteId,
+                                           double startingGoal,
+                                           String eligibleSports) throws SQLException {
         try (Connection connection = ds.getConnection()) {
             connection.setAutoCommit(false);
             try {
                 long competitionId;
                 try (PreparedStatement insertCompetition = connection.prepareStatement(
-                        "INSERT INTO competitions (name, timezone, start_timestamp, end_timestamp, status) VALUES (?, ?, ?, ?, 'active')",
+                        "INSERT INTO competitions (name, timezone, start_timestamp, end_timestamp, status, eligible_sports) VALUES (?, ?, ?, ?, 'active', ?)",
                         Statement.RETURN_GENERATED_KEYS
                 )) {
                     insertCompetition.setString(1, name);
@@ -964,6 +982,11 @@ public class DBService {
                         insertCompetition.setNull(4, java.sql.Types.BIGINT);
                     } else {
                         insertCompetition.setLong(4, endTimestamp);
+                    }
+                    if (eligibleSports == null || eligibleSports.isBlank()) {
+                        insertCompetition.setNull(5, java.sql.Types.VARCHAR);
+                    } else {
+                        insertCompetition.setString(5, eligibleSports);
                     }
                     insertCompetition.executeUpdate();
                     try (ResultSet generatedKeys = insertCompetition.getGeneratedKeys()) {
@@ -1771,11 +1794,34 @@ public class DBService {
         return null;
     }
 
+    /** For display: competition id to a label such as "Run, Walk and Road ride", only for competitions that narrowed the sports. */
+    public java.util.Map<Long, String> getEligibleSportLabels(java.util.Collection<Long> competitionIds) throws SQLException {
+        java.util.Map<Long, String> labels = new java.util.HashMap<>();
+        if (competitionIds == null || competitionIds.isEmpty()) {
+            return labels;
+        }
+        String placeholders = competitionIds.stream().map(id -> "?").collect(java.util.stream.Collectors.joining(","));
+        try (Connection connection = ds.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT id, eligible_sports FROM competitions WHERE eligible_sports IS NOT NULL AND id IN (" + placeholders + ")")) {
+            int index = 1;
+            for (Long id : competitionIds) {
+                statement.setLong(index++, id);
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    labels.put(resultSet.getLong(1), com.frankies.bootcamp.sport.EligibleSports.label(resultSet.getString(2)));
+                }
+            }
+        }
+        return labels;
+    }
+
     public CompetitionAthleteConfig getCompetitionAthleteConfig(long competitionAthleteId) throws SQLException {
         try (
                 Connection connection = ds.getConnection();
                 PreparedStatement statement = connection.prepareStatement(
-                        "SELECT ca.competition_id, ca.starting_goal, c.start_timestamp, c.end_timestamp, c.timezone " +
+                        "SELECT ca.competition_id, ca.starting_goal, c.start_timestamp, c.end_timestamp, c.timezone, c.eligible_sports " +
                                 "FROM competition_athlete ca " +
                                 "JOIN competitions c ON c.id = ca.competition_id " +
                                 "WHERE ca.id = ?"
@@ -1789,7 +1835,8 @@ public class DBService {
                             resultSet.getDouble("starting_goal"),
                             resultSet.getLong("start_timestamp"),
                             getNullableLong(resultSet, "end_timestamp"),
-                            resultSet.getString("timezone")
+                            resultSet.getString("timezone"),
+                            com.frankies.bootcamp.sport.EligibleSports.parse(resultSet.getString("eligible_sports"))
                     );
                 }
             }
@@ -2211,8 +2258,18 @@ public class DBService {
             double startingGoal,
             long startTimestamp,
             Long endTimestamp,
-            String timezone
+            String timezone,
+            java.util.Set<String> eligibleSports
     ) {
+        public CompetitionAthleteConfig(long competitionId, double startingGoal, long startTimestamp, Long endTimestamp, String timezone) {
+            this(competitionId, startingGoal, startTimestamp, endTimestamp, timezone, null);
+        }
+
+        /** Whether an activity of this sport counts in the competition (all sports count unless the competition narrowed it). */
+        public boolean allows(String sportType) {
+            return com.frankies.bootcamp.sport.EligibleSports.allows(eligibleSports, sportType);
+        }
+
     }
 
     public void replacePersistentCompetitionStateWithActivities(long competitionAthleteId,

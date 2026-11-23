@@ -106,6 +106,23 @@
                                            value="<%= setupView == null || setupView.getSuggestedStartingGoal() == null ? "20" : setupView.getSuggestedStartingGoal() %>">
                                 </div>
 
+                                <div class="mb-3">
+                                    <details>
+                                        <summary class="form-label mb-1" style="cursor:pointer;">Which sports count? <span class="text-muted small">(default: all sports, equally)</span></summary>
+                                        <p class="text-muted small mt-2 mb-2">Frankie's Bootcamp counts every sport by default. To keep a competition to certain sports, tick only those: anything else is ignored for scoring in this competition. Leave everything unticked for all sports.</p>
+                                        <div class="row g-1">
+                                            <% for (String sportName : com.frankies.bootcamp.sport.EligibleSports.all()) { %>
+                                            <div class="col-6 col-md-4">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" name="eligibleSports" id="sport-<%= sportName.replaceAll("[^A-Za-z0-9]", "") %>" value="<%= sportName.replace("&", "&amp;").replace("\"", "&quot;") %>">
+                                                    <label class="form-check-label" for="sport-<%= sportName.replaceAll("[^A-Za-z0-9]", "") %>"><%= sportName.replace("&", "&amp;").replace("<", "&lt;") %></label>
+                                                </div>
+                                            </div>
+                                            <% } %>
+                                        </div>
+                                    </details>
+                                </div>
+
                                 <button class="btn btn-primary" type="submit" data-competition-create-button>
                                     <span class="submit-label">Create competition and continue to invites</span>
                                     <span class="submit-state" aria-hidden="true">

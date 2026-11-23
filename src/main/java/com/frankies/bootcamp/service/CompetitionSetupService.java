@@ -25,6 +25,11 @@ public class CompetitionSetupService {
 
         long createCompetitionWithAdmin(String name, String timezone, long startTimestamp, Long endTimestamp, String athleteId, double startingGoal) throws SQLException;
 
+        /** Same, narrowing which sports count (null = all sports). Implementations that do not store sports ignore it. */
+        default long createCompetitionWithAdmin(String name, String timezone, long startTimestamp, Long endTimestamp, String athleteId, double startingGoal, String eligibleSports) throws SQLException {
+            return createCompetitionWithAdmin(name, timezone, startTimestamp, endTimestamp, athleteId, startingGoal);
+        }
+
         void joinCompetition(long competitionId, String athleteId, double startingGoal) throws SQLException;
     }
 
@@ -50,6 +55,11 @@ public class CompetitionSetupService {
             @Override
             public long createCompetitionWithAdmin(String name, String timezone, long startTimestamp, Long endTimestamp, String athleteId, double startingGoal) throws SQLException {
                 return dbService.createCompetitionWithAdmin(name, timezone, startTimestamp, endTimestamp, athleteId, startingGoal);
+            }
+
+            @Override
+            public long createCompetitionWithAdmin(String name, String timezone, long startTimestamp, Long endTimestamp, String athleteId, double startingGoal, String eligibleSports) throws SQLException {
+                return dbService.createCompetitionWithAdmin(name, timezone, startTimestamp, endTimestamp, athleteId, startingGoal, eligibleSports);
             }
 
             @Override
@@ -88,6 +98,17 @@ public class CompetitionSetupService {
                                          String startDate,
                                          String endDate,
                                          String startingGoal) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
+        return createCompetitionAndJoin(athlete, competitionName, timezone, startDate, endDate, startingGoal, null);
+    }
+
+    /** @param eligibleSports the sports that count (names as scored, see EligibleSports); null, empty or all of them means all sports */
+    public long createCompetitionAndJoin(BootcampAthlete athlete,
+                                         String competitionName,
+                                         String timezone,
+                                         String startDate,
+                                         String endDate,
+                                         String startingGoal,
+                                         java.util.List<String> eligibleSports) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
         String trimmedName = trimToNull(competitionName);
         if (trimmedName == null) {
             throw new IllegalArgumentException("Competition name is required.");
@@ -100,11 +121,12 @@ public class CompetitionSetupService {
 
         long startTimestamp = parseStartDate(startDate, resolvedTimezone);
         Long endTimestamp = parseEndDate(endDate, resolvedTimezone, startTimestamp);
+        String storedSports = com.frankies.bootcamp.sport.EligibleSports.toStored(eligibleSports);
         double goal = parseStartingGoal(startingGoal, athlete.getGoal());
 
         // Limits count permanent logs, so deleting a competition later never frees a slot inside the 30-day window.
         limits.checkCanCreateCompetition(athlete.getId());
-        long competitionId = competitionRepository.createCompetitionWithAdmin(trimmedName, resolvedTimezone, startTimestamp, endTimestamp, athlete.getId(), goal);
+        long competitionId = competitionRepository.createCompetitionWithAdmin(trimmedName, resolvedTimezone, startTimestamp, endTimestamp, athlete.getId(), goal, storedSports);
         limits.recordCompetitionCreated(athlete.getId(), competitionId);
         athleteRefresh.refresh(athlete);
         return competitionId;

@@ -197,6 +197,11 @@ public class PersistentActivityProcessService {
                 continue;
             }
 
+            // A competition can narrow which sports count (the default is all of them): the activity is simply not scored here.
+            if (!competitionConfig.allows(sport.getSportType())) {
+                continue;
+            }
+
             performance.addSport(activity.getId(), week, sport);
             weeklyPerformance.addSports(sport);
             distanceToDate += sport.getCalculatedDistance();

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -102,6 +103,31 @@ class CompetitionSetupServiceTest {
         assertEquals(1, dbService.createCompetitionWithAdminCount);
     }
 
+    @Test
+    void aCompetitionCanNarrowWhichSportsCount() throws Exception {
+        FakeCompetitionDbService dbService = new FakeCompetitionDbService();
+        CompetitionSetupService service = new CompetitionSetupService(dbService, athleteRefresh);
+
+        service.createCompetitionAndJoin(athlete("athlete-1", 18.0), "Run club", "Australia/Sydney", "2026-07-01", null, "25", java.util.List.of("Walk", "Run"));
+        assertEquals("Run|Walk", dbService.createdEligibleSports);
+
+        service.createCompetitionAndJoin(athlete("athlete-1", 18.0), "Everything", "Australia/Sydney", "2026-07-01", null, "25", java.util.List.of());
+        assertNull(dbService.createdEligibleSports, "nothing ticked means all sports");
+
+        service.createCompetitionAndJoin(athlete("athlete-1", 18.0), "Old way", "Australia/Sydney", "2026-07-01", null, "25");
+        assertNull(dbService.createdEligibleSports);
+    }
+
+    @Test
+    void anUnknownSportIsRejectedBeforeAnythingIsCreated() {
+        FakeCompetitionDbService dbService = new FakeCompetitionDbService();
+        CompetitionSetupService service = new CompetitionSetupService(dbService, athleteRefresh);
+
+        assertThrows(IllegalArgumentException.class, () -> service.createCompetitionAndJoin(
+                athlete("athlete-1", 18.0), "Bad", "Australia/Sydney", "2026-07-01", null, "25", java.util.List.of("Quidditch")));
+        assertEquals(0, dbService.createCompetitionWithAdminCount);
+    }
+
     private static BootcampAthlete athlete(String athleteId, Double goal) {
         BootcampAthlete athlete = new BootcampAthlete();
         athlete.setId(athleteId);
@@ -130,6 +156,15 @@ class CompetitionSetupServiceTest {
         public List<CompetitionSummaryView> listJoinableCompetitions(String athleteId) {
             this.listJoinableCompetitionsAthleteId = athleteId;
             return joinableCompetitions;
+        }
+
+        private String createdEligibleSports = "(not called)";
+
+        @Override
+        public long createCompetitionWithAdmin(String name, String timezone, long startTimestamp, Long endTimestamp, String athleteId, double startingGoal, String eligibleSports) {
+            long id = createCompetitionWithAdmin(name, timezone, startTimestamp, endTimestamp, athleteId, startingGoal);
+            this.createdEligibleSports = eligibleSports;
+            return id;
         }
 
         @Override

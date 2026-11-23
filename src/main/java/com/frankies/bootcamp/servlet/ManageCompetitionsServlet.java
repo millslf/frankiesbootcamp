@@ -144,6 +144,22 @@ public class ManageCompetitionsServlet extends BootcampServlet {
         return contextPath + "/app/competitions?leaveError=" + URLEncoder.encode(errorCode, StandardCharsets.UTF_8);
     }
 
+    /** Every competition id shown on the page, so one query can say which ones narrowed the sports. */
+    private static java.util.Set<Long> competitionIdsOnPage(HttpServletRequest request) {
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        for (String attribute : new String[]{"upcomingCompetitions", "currentCompetitions", "pastCompetitions", "availableCompetitions"}) {
+            Object value = request.getAttribute(attribute);
+            if (value instanceof java.util.List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof com.frankies.bootcamp.model.CompetitionSummaryView competition) {
+                        ids.add(competition.getId());
+                    }
+                }
+            }
+        }
+        return ids;
+    }
+
     private void renderPage(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException, SQLException {
         BootcampAthlete athlete = (BootcampAthlete) request.getAttribute("athlete");
         if (athlete == null || athlete.getId() == null || athlete.getId().isBlank()) {
@@ -161,6 +177,7 @@ public class ManageCompetitionsServlet extends BootcampServlet {
         request.setAttribute("availableCompetitions", dbService.listAvailableCompetitions(athlete.getId()));
         AuthenticatedUser authenticatedUser = authSessionService.getAuthenticatedUser(request);
         request.setAttribute("pendingCompetitionInvitations", competitionInvitationService.listPendingForUser(authenticatedUser, athlete));
+        request.setAttribute("competitionSportLabels", dbService.getEligibleSportLabels(competitionIdsOnPage(request)));
         request.setAttribute("managedCompetitionIds", buildManagedCompetitionIds(athlete.getId()));
         request.setAttribute("activeCompetitions", request.getAttribute("currentCompetitions"));
         request.getSession(true).setAttribute("activeCompetitions", request.getAttribute("currentCompetitions"));

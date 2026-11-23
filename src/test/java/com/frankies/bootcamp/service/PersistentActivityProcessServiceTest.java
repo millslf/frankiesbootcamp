@@ -73,6 +73,27 @@ class PersistentActivityProcessServiceTest {
     }
 
     @Test
+    void aCompetitionThatNarrowedItsSportsOnlyScoresThoseSports() throws Exception {
+        BootcampAthlete athlete = createAthlete("athlete-sports", "Frankie", "Bootcamp", 20.0);
+        long start = BootcampConstants.START_TIMESTAMP;
+        List<StravaActivityResponse> activities = List.of(
+                runActivity(801L, 6.0, start + 1000L),
+                walkActivity(802L, 4.0, start + 2000L));
+
+        FakeDBService runsOnly = new FakeDBService(List.of(athlete));
+        runsOnly.competitionConfigsByCompetitionAthleteId.put(1L, new DBService.CompetitionAthleteConfig(7L, 20.0, start, null, "Australia/Sydney", java.util.Set.of("Run")));
+        createService(runsOnly, activities, 24).rebuildAthleteStateForCompetition(athlete, 1L);
+        FakeDBService.ReplacedCompetitionState onlyRuns = runsOnly.replacedCompetitionStates.get(0);
+        assertEquals(1, onlyRuns.activityRows().size());
+        assertEquals(801L, onlyRuns.activityRows().get(0).stravaActivityId());
+
+        FakeDBService everything = new FakeDBService(List.of(athlete));
+        everything.competitionConfigsByCompetitionAthleteId.put(1L, new DBService.CompetitionAthleteConfig(8L, 20.0, start, null, "Australia/Sydney"));
+        createService(everything, activities, 24).rebuildAthleteStateForCompetition(athlete, 1L);
+        assertEquals(2, everything.replacedCompetitionStates.get(0).activityRows().size(), "the default is all sports");
+    }
+
+    @Test
     void rebuildForCompetitionUsesCompetitionGoalAndPeriod() throws Exception {
         BootcampAthlete athlete = createAthlete("athlete-comp", "Frankie", "Bootcamp", 20.0);
         long start = BootcampConstants.START_TIMESTAMP;
@@ -319,6 +340,13 @@ class PersistentActivityProcessServiceTest {
         athlete.setAccessToken("token");
         athlete.setExpiresAt(Instant.now().getEpochSecond() + 3600);
         return athlete;
+    }
+
+    private static StravaActivityResponse walkActivity(long id, double kilometers, long epochSeconds) {
+        StravaActivityResponse activity = runActivity(id, kilometers, epochSeconds);
+        activity.setType("Walk");
+        activity.setSport_type("Walk");
+        return activity;
     }
 
     private static StravaActivityResponse runActivity(long id, double kilometers, long epochSeconds) {
