@@ -23,6 +23,10 @@ public class CompetitionInvitationEmailService {
     }
 
     public boolean sendInvitation(String to, String subject, String body) {
+        if (com.frankies.bootcamp.testmode.TestMode.enabled() && !com.frankies.bootcamp.testmode.TestMode.emailAllowed(to)) {
+            LOG.warnf("TEST MODE: email to %s suppressed (not in BOOTCAMP_TEST_EMAIL_ALLOWLIST). Subject: %s", to, subject);
+            return false;
+        }
         String apiKey = firstNonBlank(System.getProperty("MAILGUN_API_KEY"), System.getenv("MAILGUN_API_KEY"));
         String domain = firstNonBlank(System.getProperty("MAILGUN_DOMAIN"), System.getenv("MAILGUN_DOMAIN"));
         String from = firstNonBlank(System.getProperty("MAILGUN_FROM"), System.getenv("MAILGUN_FROM"));

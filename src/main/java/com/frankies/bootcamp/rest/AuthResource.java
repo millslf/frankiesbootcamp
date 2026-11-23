@@ -117,7 +117,7 @@ public class AuthResource {
                     <script>
                       try {
                         // Tell the opener we're done (same origin!)
-                        window.opener && window.opener.postMessage('strava-linked','https://www.frankiesbootcamp.com');
+                        window.opener && window.opener.postMessage('strava-linked','__ORIGIN__');
                       } catch(e) {}
                       window.close();
                       // Safety fallback if window couldn't close (e.g., same-tab auth)
@@ -125,6 +125,7 @@ public class AuthResource {
                     </script>
                     Linked. You can close this window.
                     """;
+            html = html.replace("__ORIGIN__", com.frankies.bootcamp.service.StravaEndpoints.appOrigin(request));
             return Response.ok(html).type(MediaType.TEXT_HTML).build();
         }
         return Response.seeOther(URI.create(target)).build();

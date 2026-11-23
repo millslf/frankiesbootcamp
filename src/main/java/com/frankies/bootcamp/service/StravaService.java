@@ -43,7 +43,7 @@ public class StravaService {
 
     public String getClientId() {
         try {
-            return new WildflyUtils().giveMeAPass("stravaClientId");
+            return StravaEndpoints.clientCredential("stravaClientId");
         } catch (Exception e) {
             log.debug("StravaService.getClientId: credential store lookup failed, falling back to env", e);
             String env = System.getenv("STRAVA_CLIENT_ID");
@@ -69,14 +69,14 @@ public class StravaService {
         String clientId = getClientId();
         String callback = buildCallbackUrl(req);
         try {
-            return "https://www.strava.com/oauth/authorize" +
+            return StravaEndpoints.authorizeUrl() +
                     "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8.toString()) +
                     "&redirect_uri=" + URLEncoder.encode(callback, StandardCharsets.UTF_8.toString()) +
                     "&response_type=code&scope=activity:read&state=" + URLEncoder.encode(state == null ? "" : state, StandardCharsets.UTF_8.toString());
         } catch (Exception e) {
             log.error("StravaService.buildAuthUrl encoding failed", e);
             // fallback non-encoded
-            return "https://www.strava.com/oauth/authorize?client_id=" + clientId + "&redirect_uri=" + callback + "&response_type=code&scope=activity:read&state=" + (state==null?"":state);
+            return StravaEndpoints.authorizeUrl() + "?client_id=" + clientId + "&redirect_uri=" + callback + "&response_type=code&scope=activity:read&state=" + (state==null?"":state);
         }
     }
 
@@ -86,13 +86,13 @@ public class StravaService {
         WildflyUtils wf = new WildflyUtils();
 
         RequestBody body = new MultipartBody.Builder().setType(MultipartBody.FORM)
-                .addFormDataPart("client_id", wf.giveMeAPass("stravaClientId"))
-                .addFormDataPart("client_secret",wf.giveMeAPass("stravaClientSecret"))
+                .addFormDataPart("client_id", StravaEndpoints.clientCredential("stravaClientId"))
+                .addFormDataPart("client_secret",StravaEndpoints.clientCredential("stravaClientSecret"))
                 .addFormDataPart("code", code)
                 .addFormDataPart("grant_type", "authorization_code")
                 .build();
         Request request = new Request.Builder()
-                .url("https://www.strava.com/api/v3/oauth/token")
+                .url(StravaEndpoints.apiBase() + "/oauth/token")
                 .method("POST", body)
                 .build();
         try (Response response = client.newCall(request).execute()) {
@@ -139,7 +139,7 @@ public class StravaService {
     public StravaAuthResponse.Athlete fetchCurrentAthleteProfile(String bearer) throws IOException {
         OkHttpClient client = new OkHttpClient().newBuilder().build();
         Request request = new Request.Builder()
-                .url("https://www.strava.com/api/v3/athlete")
+                .url(StravaEndpoints.apiBase() + "/athlete")
                 .method("GET", null)
                 .addHeader("Authorization", "Bearer " + bearer)
                 .build();
@@ -172,13 +172,13 @@ public class StravaService {
             WildflyUtils wf = new WildflyUtils();
             log.info("StravaService, Refreshing token for athlete: " + athlete.getFirstname() + " " + athlete.getLastname());
             RequestBody body = new MultipartBody.Builder().setType(MultipartBody.FORM)
-                    .addFormDataPart("client_id", wf.giveMeAPass("stravaClientId"))
-                    .addFormDataPart("client_secret", wf.giveMeAPass("stravaClientSecret"))
+                    .addFormDataPart("client_id", StravaEndpoints.clientCredential("stravaClientId"))
+                    .addFormDataPart("client_secret", StravaEndpoints.clientCredential("stravaClientSecret"))
                     .addFormDataPart("refresh_token", athlete.getRefreshToken())
                     .addFormDataPart("grant_type", "refresh_token")
                     .build();
             Request request = new Request.Builder()
-                    .url("https://www.strava.com/api/v3/oauth/token")
+                    .url(StravaEndpoints.apiBase() + "/oauth/token")
                     .method("POST", body)
                     .build();
             try (Response response = client.newCall(request).execute()) {
@@ -207,7 +207,7 @@ public class StravaService {
         while (hasMoreData) {
             String beforeQuery = before == null ? "" : "&before=" + before;
             Request request = new Request.Builder()
-                    .url("https://www.strava.com/api/v3/athlete/activities?after=" + after + beforeQuery + "&per_page=100&page=" + page)
+                    .url(StravaEndpoints.apiBase() + "/athlete/activities?after=" + after + beforeQuery + "&per_page=100&page=" + page)
                     .method("GET", null)
                     .addHeader("Authorization", "Bearer " + bearer)
                     .build();
@@ -240,7 +240,7 @@ public class StravaService {
     public StravaActivityResponse getActivityById(long activityId, String bearer, boolean includeAllEfforts) throws IOException {
         OkHttpClient client = new OkHttpClient.Builder().build();
 
-        HttpUrl url = HttpUrl.parse("https://www.strava.com/api/v3/activities/" + activityId)
+        HttpUrl url = HttpUrl.parse(StravaEndpoints.apiBase() + "/activities/" + activityId)
                 .newBuilder()
                 .addQueryParameter("include_all_efforts", String.valueOf(includeAllEfforts))
                 .build();
@@ -260,6 +260,12 @@ public class StravaService {
                 return new Gson().fromJson(body, StravaActivityResponse.class);
             }
 
+            if (code == 403) {
+                // Private activities answer 403 with activity:read only. The webhook relies on that to confirm a hide, so it is normal.
+                log.warn("StravaService: activity " + activityId + " is not readable (403), probably private.");
+                throw new IOException("Strava activity fetch failed, HTTP 403");
+            }
+
             if (code == 404) {
                 // Activity might be deleted/hidden or wrong ID
                 log.warn("StravaService: activity " + activityId + " not found. Response: " + response);
@@ -270,7 +276,9 @@ public class StravaService {
             log.error("StravaService: failed to fetch activity " + activityId + ". Code: " + code + " Body: " + body);
             throw new IOException("Strava activity fetch failed, HTTP " + code);
         } catch (IOException ioe) {
-            log.error("StravaService: IO error fetching activity " + activityId, ioe);
+            if (ioe.getMessage() == null || !ioe.getMessage().contains("HTTP 403")) {
+                log.error("StravaService: IO error fetching activity " + activityId, ioe);
+            }
             throw ioe;
         } catch (Exception e) {
             log.error("StravaService: unexpected error fetching activity " + activityId, e);

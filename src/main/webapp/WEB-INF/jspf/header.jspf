@@ -577,8 +577,8 @@
     })();
 
     function linkStravaPopup() {
-        const callback = 'https://www.frankiesbootcamp.com/api/Auth';
-        const authUrl = 'https://www.strava.com/oauth/authorize'
+        const callback = '<%= com.frankies.bootcamp.service.StravaEndpoints.appOrigin(request) %>/api/Auth';
+        const authUrl = '<%= com.frankies.bootcamp.service.StravaEndpoints.authorizeUrl() %>'
             + '?client_id=143025'
             + '&redirect_uri=' + encodeURIComponent(callback)
             + '&response_type=code'
@@ -587,7 +587,7 @@
 
         const w = window.open(authUrl, 'stravaAuth', 'width=520,height=720');
         function onMsg(e) {
-            if (e.origin === 'https://www.frankiesbootcamp.com' && e.data === 'strava-linked') {
+            if (e.origin === '<%= com.frankies.bootcamp.service.StravaEndpoints.appOrigin(request) %>' && e.data === 'strava-linked') {
                 window.removeEventListener('message', onMsg);
                 location.reload(); // or location.href = '/app/';
             }

@@ -27,6 +27,10 @@ public class SwitchUserServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         // Clear local session
         authSessionService.clear(req);
+        if (com.frankies.bootcamp.testmode.TestMode.enabled() && !"1".equals(req.getParameter("auth0"))) {
+            resp.sendRedirect(req.getContextPath() + "/test-login");
+            return;
+        }
 
         // Create a new state token and store in session so callback can validate
         String state = randomToken();

@@ -21,6 +21,10 @@ public class LogoutServlet extends HttpServlet {
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
         authSessionService.clear(req);
+        if (com.frankies.bootcamp.testmode.TestMode.enabled()) {
+            resp.sendRedirect(req.getContextPath() + "/test-login");
+            return;
+        }
         String returnTo = externalAuthConfig.getBaseUrl() + req.getContextPath() + "/";
         String logoutUrl = "https://" + externalAuthConfig.getDomain()
                 + "/v2/logout?client_id=" + url(externalAuthConfig.getClientId())

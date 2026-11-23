@@ -49,8 +49,8 @@ public class StravaSubscriptionCacheService {
      */
     public synchronized void refresh() throws IOException, InterruptedException, CredentialStoreException, NoSuchAlgorithmException {
         WildflyUtils wf = new WildflyUtils();
-        String clientID = wf.giveMeAPass("stravaClientId");
-        String clientSecret = wf.giveMeAPass("stravaClientSecret");
+        String clientID = com.frankies.bootcamp.service.StravaEndpoints.clientCredential("stravaClientId");
+        String clientSecret = com.frankies.bootcamp.service.StravaEndpoints.clientCredential("stravaClientSecret");
 
         if (clientID.isBlank() || clientSecret.isBlank()) {
             LOG.warning("STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; cannot fetch push_subscriptions.");

@@ -11,6 +11,10 @@ import java.io.IOException;
 public class LoginServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        if (com.frankies.bootcamp.testmode.TestMode.enabled() && !"1".equals(req.getParameter("auth0"))) {
+            resp.sendRedirect(req.getContextPath() + "/test-login");
+            return;
+        }
         String destination = req.getContextPath() + "/auth/external/login";
         String error = req.getParameter("error");
         if (error != null && !error.isBlank()) {

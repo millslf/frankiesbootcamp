@@ -51,7 +51,7 @@
     function linkStravaPopup() {
         const callback = '<%= request.getAttribute("stravaCallback") %>';
         const clientId = '<%= request.getAttribute("stravaClientId") %>';
-        const authUrl = 'https://www.strava.com/oauth/authorize'
+        const authUrl = '<%= com.frankies.bootcamp.service.StravaEndpoints.authorizeUrl() %>'
             + '?client_id=' + encodeURIComponent(clientId)
             + '&redirect_uri=' + encodeURIComponent(callback)
             + '&response_type=code'
