@@ -17,12 +17,15 @@ import java.util.concurrent.ThreadLocalRandom;
 @ApplicationScoped
 public class AiMessageService {
     private static final Logger log = Logger.getLogger(AiMessageService.class);
+    /** OpenAI retired "gpt-4" (model_not_found). Override with the OPENAI_MODEL system property. */
+    private static final String MODEL = System.getProperty("OPENAI_MODEL", "gpt-4.1-mini");
     private final String apiKey;
     private final OpenAiService service;
     private final OkHttpClient httpClient;
 
     public AiMessageService() {
-        this.apiKey = System.getProperty("OPENAI_API_KEY");
+        String fromProperty = System.getProperty("OPENAI_API_KEY");
+        this.apiKey = (fromProperty != null && !fromProperty.isBlank()) ? fromProperty : System.getenv("OPENAI_API_KEY");
         this.httpClient = new OkHttpClient();
         if (apiKey != null && !apiKey.isEmpty()) {
             this.service = new OpenAiService(apiKey);
@@ -55,7 +58,7 @@ public class AiMessageService {
         ChatMessage systemMsg = new ChatMessage("system", "You are a witty and motivational sports coach.");
         ChatMessage userMsg = new ChatMessage("user", prompt.toString());
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(List.of(systemMsg, userMsg))
                 .maxTokens(80)
                 .temperature(0.8)
@@ -100,7 +103,7 @@ public class AiMessageService {
         ChatMessage systemMsg = new ChatMessage("system", "You are a witty and motivational sports coach.");
         ChatMessage userMsg = new ChatMessage("user", prompt.toString());
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(List.of(systemMsg, userMsg))
                 .maxTokens(80)
                 .temperature(0.8)
@@ -132,7 +135,7 @@ public class AiMessageService {
                 "You write concise athlete profile blurbs for a friendly activity challenge app.");
         ChatMessage userMsg = new ChatMessage("user", prompt);
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(List.of(systemMsg, userMsg))
                 .maxTokens(80)
                 .temperature(0.9)
@@ -165,7 +168,7 @@ public class AiMessageService {
                 "You write concise athlete performance summaries for a friendly activity challenge app.");
         ChatMessage userMsg = new ChatMessage("user", prompt);
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(List.of(systemMsg, userMsg))
                 .maxTokens(80)
                 .temperature(0.8)
@@ -208,7 +211,7 @@ public class AiMessageService {
         ChatMessage systemMsg = new ChatMessage("system", "You write concise, friendly invitation copy for a sports challenge app.");
         ChatMessage userMsg = new ChatMessage("user", prompt);
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(List.of(systemMsg, userMsg))
                 .maxTokens(80)
                 .temperature(0.7)
@@ -235,7 +238,7 @@ public class AiMessageService {
                         "Use upbeat, sporty language. " +
                         "Do not include punctuation, quotes, numbering, or the words Frankies Bootcamp.");
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(List.of(systemMsg, userMsg))
                 .maxTokens(20)
                 .temperature(1.0)
@@ -284,7 +287,7 @@ public class AiMessageService {
         messages.add(systemMsg);
         messages.add(contextMsg);
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(messages)
                 .maxTokens(60)
                 .temperature(0.7)
@@ -311,7 +314,7 @@ public class AiMessageService {
         messages.add(new ChatMessage("user", question.trim()));
 
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(messages)
                 .maxTokens(5)
                 .temperature(0.0)
@@ -355,7 +358,7 @@ public class AiMessageService {
         messages.add(contextMsg);
 
         ChatCompletionRequest req = ChatCompletionRequest.builder()
-                .model("gpt-4")
+                .model(MODEL)
                 .messages(messages)
                 .maxTokens(80)
                 .temperature(0.5)
@@ -452,6 +455,7 @@ public class AiMessageService {
     }
 
     private String getFallbackMessage(Exception e) {
+        log.warn("AI motivation call failed (model " + MODEL + ")", e);
         String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
         if (message.contains("quota") || message.contains("rate limit") || message.contains("429") || message.contains("token")) {
             return "You are putting in the work. AI motivation has hit its limit for now, so check back a little later.";
@@ -463,6 +467,7 @@ public class AiMessageService {
     }
 
     private String getZenBotFallbackMessage(Exception e) {
+        log.warn("ZenBot AI call failed (model " + MODEL + ")", e);
         String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
         if (message.contains("quota") || message.contains("rate limit") || message.contains("429") || message.contains("token")) {
             return "The wisdom bucket is briefly empty. A lap around the room may refill it.";
