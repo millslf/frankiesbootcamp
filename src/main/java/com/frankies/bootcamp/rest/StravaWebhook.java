@@ -1,4 +1,3 @@
-
 package com.frankies.bootcamp.rest;
 import com.frankies.bootcamp.model.BootcampAthlete;
 import com.frankies.bootcamp.model.strava.StravaActivityResponse;
@@ -16,12 +15,8 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
 import org.jboss.logging.Logger;
 
-import java.io.IOException;
-import java.security.NoSuchAlgorithmException;
-import java.sql.SQLException;
 import java.util.Map;
 import jakarta.enterprise.concurrent.ManagedExecutorService;
-import org.wildfly.security.credential.store.CredentialStoreException;
 
 @ApplicationScoped
 @Path("/strava/webhook")
@@ -34,7 +29,7 @@ public class StravaWebhook {
     @Inject
     DBService db;
 
-    // Configure from env; fallbacks are only for local dev
+    // Configure from env. If it is not set, the handshake is refused (it used to default to "" and accept an empty token).
     private static final String VERIFY_TOKEN  = System.getProperty("STRAVA_VERIFY_TOKEN", "");
 
     @Resource
@@ -53,7 +48,10 @@ public class StravaWebhook {
             @QueryParam("hub.verify_token") String token,
             @QueryParam("hub.challenge") String challenge
     ) {
-        if ("subscribe".equalsIgnoreCase(mode) && VERIFY_TOKEN.equals(token)) {
+        if (VERIFY_TOKEN.isBlank()) {
+            log.warn("StravaWebhook: STRAVA_VERIFY_TOKEN is not set, so the subscription handshake is refused.");
+        }
+        if ("subscribe".equalsIgnoreCase(mode) && WebhookGuard.verifyTokenAccepted(VERIFY_TOKEN, token)) {
             JsonObject obj = Json.createObjectBuilder()
                     .add("hub.challenge", challenge == null ? "" : challenge)
                     .build();
@@ -70,85 +68,131 @@ public class StravaWebhook {
             return Response.ok().build(); // ignore non-activity or malformed
         }
 
-        Long expected = subCache.getSubscriptionId(); // may be null if not loaded
-        if (expected != null && !expected.equals(event.subscriptionId)) {
-            // Ignore events not meant for this subscription instance
-            return Response.ok().build();
-        }
-
-        // 3) ACK fast
+        // 2) ACK fast, then do the real work (including the subscription check, which may call Strava) off the request thread
         Response ok = Response.ok().build();
-
-        // 4) Process async (keep webhook snappy)
-        executor.submit(() -> {
-            Long athleteId = event.ownerId;
-            Long activityId = event.objectId;
-
-            switch (event.aspectType) {
-                case "create" -> {
-                    try {
-                        onActivityCreated(athleteId, activityId);
-                    } catch (SQLException | CredentialStoreException | NoSuchAlgorithmException | IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-                case "update" -> {
-                    try {
-                        if (event.isHidden()) onActivityHidden(athleteId, activityId, event.updates);
-                        else onActivityUpdated(athleteId, activityId, event.updates);
-                    } catch (SQLException | IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-                case "delete" -> {
-                    try {
-                        onActivityDeleted(athleteId, activityId);
-                    } catch (SQLException | CredentialStoreException | NoSuchAlgorithmException | IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-                default -> { /* ignore */ }
-            }
-
-            // Optional “authenticity” check: fetch the activity using your stored
-            // athlete token and ensure ownerId matches before persisting.
-            // (Strava doesn’t sign events.)
-            // fetchFullActivityAndPersist(athleteId, activityId);
-        });
-
+        executor.submit(() -> processEvent(event));
         return ok;
     }
 
-    private void onActivityCreated(Long athleteId, Long activityId) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
-        BootcampAthlete athlete = db.findAthleteByStravaID(athleteId.toString());
-        athlete = stravaService.refreshToken(athlete);
-        StravaActivityResponse stravaActivityResponse = stravaService.getActivityById(activityId, athlete.getAccessToken(), false);
-        activityProcessFacade.addActivityEvent(athleteId.toString(), stravaActivityResponse);
-        log.info("StravaWebhook, onActivityCreated" + athlete.getFirstname() + " " + activityId);
-    }
+    /**
+     * Strava does not sign events, so an event is only a hint. Create/update events re-read the activity from
+     * Strava; delete/hidden events are only acted on after Strava confirms the activity is really gone or hidden.
+     * Failures are logged (they used to vanish inside the executor).
+     */
+    void processEvent(StravaEvent event) {
+        try {
+            if (!subscriptionMatches(event)) {
+                return;
+            }
+            Long athleteId = event.ownerId;
+            Long activityId = event.objectId;
+            if (athleteId == null || activityId == null || event.aspectType == null) {
+                return;
+            }
+            BootcampAthlete athlete = db.findAthleteByStravaID(athleteId.toString());
+            if (athlete == null) {
+                log.warn("StravaWebhook: event for unknown athlete " + athleteId + " ignored");
+                return;
+            }
 
-    private void onActivityUpdated(Long athleteId, Long activityId, Map<String, String> updates) throws SQLException, IOException {
-//      If activity type changes, then remove ad re-add.
-        BootcampAthlete athlete = db.findAthleteByStravaID(athleteId.toString());
-        if (updates.containsKey("type")){
-            activityProcessFacade.removeActivityEvent(athleteId.toString(), activityId);
-            StravaActivityResponse stravaActivityResponse = stravaService.getActivityById(activityId, athlete.getAccessToken(), false);
-            activityProcessFacade.addActivityEvent(athleteId.toString(), stravaActivityResponse);
-            log.info("StravaWebhook, onActivityUpdated, type changed " +  athlete.getFirstname() + " " + activityId + " " + updates);
+            switch (event.aspectType) {
+                case "create" -> onActivityCreated(athlete, activityId);
+                case "update" -> {
+                    if (event.isHidden()) onActivityHidden(athlete, activityId, event.updates);
+                    else onActivityUpdated(athlete, activityId, event.updates);
+                }
+                case "delete" -> onActivityDeleted(athlete, activityId);
+                default -> { /* ignore */ }
+            }
+        } catch (Exception e) {
+            log.error("StravaWebhook: failed to process " + event.aspectType + " event for activity " + event.objectId
+                    + " (athlete " + event.ownerId + ")", e);
         }
-        log.info("StravaWebhook, onActivityUpdated " +  athlete.getFirstname() + " " + activityId + " " + updates);
     }
 
-    private void onActivityHidden(Long athleteId, Long activityId, Map<String, String> updates) throws SQLException {
-        BootcampAthlete athlete = db.findAthleteByStravaID(athleteId.toString());
-        activityProcessFacade.removeActivityEvent(athleteId.toString(), activityId);
-        log.info("StravaWebhook, onActivityHidden " +  athlete.getFirstname() + " " + activityId + " " + updates);
+    /**
+     * The subscription id is not a secret, so this only filters stray events. If the cache is empty we try to reload
+     * it once; if that still fails we accept the event (the delete/hidden verification below is the real protection)
+     * rather than silently dropping every real update.
+     */
+    private boolean subscriptionMatches(StravaEvent event) {
+        Long expected = subCache.getSubscriptionId();
+        if (expected == null) {
+            try {
+                subCache.refresh();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (Exception e) {
+                log.warn("StravaWebhook: could not load the Strava subscription id", e);
+            }
+            expected = subCache.getSubscriptionId();
+        }
+        if (expected == null) {
+            log.warn("StravaWebhook: no subscription id is known; accepting the event without that check");
+            return true;
+        }
+        if (!expected.equals(event.subscriptionId)) {
+            log.warn("StravaWebhook: ignoring event for subscription " + event.subscriptionId);
+            return false;
+        }
+        return true;
     }
 
-    private void onActivityDeleted(Long athleteId, Long activityId) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
-        BootcampAthlete athlete = db.findAthleteByStravaID(athleteId.toString());
-        activityProcessFacade.removeActivityEvent(athleteId.toString(), activityId);
-        log.info("StravaWebhook, onActivityDeleted " +  athlete.getFirstname() + " " + activityId);
+    private void onActivityCreated(BootcampAthlete athlete, Long activityId) throws Exception {
+        BootcampAthlete fresh = stravaService.refreshToken(athlete);
+        StravaActivityResponse stravaActivityResponse = stravaService.getActivityById(activityId, fresh.getAccessToken(), false);
+        if (stravaActivityResponse == null) {
+            log.warn("StravaWebhook, onActivityCreated: activity " + activityId + " not found for " + fresh.getFirstname());
+            return;
+        }
+        activityProcessFacade.addActivityEvent(athlete.getId(), stravaActivityResponse);
+        log.info("StravaWebhook, onActivityCreated" + fresh.getFirstname() + " " + activityId);
+    }
+
+    private void onActivityUpdated(BootcampAthlete athlete, Long activityId, Map<String, String> updates) throws Exception {
+//      If activity type changes, then remove and re-add.
+        if (updates != null && updates.containsKey("type")) {
+            // Refresh the token first (it used to be skipped here, so an expired token broke this path).
+            BootcampAthlete fresh = stravaService.refreshToken(athlete);
+            StravaActivityResponse stravaActivityResponse = stravaService.getActivityById(activityId, fresh.getAccessToken(), false);
+            if (stravaActivityResponse == null) {
+                log.warn("StravaWebhook, onActivityUpdated: activity " + activityId + " not found; left unchanged");
+                return;
+            }
+            activityProcessFacade.removeActivityEvent(athlete.getId(), activityId);
+            activityProcessFacade.addActivityEvent(athlete.getId(), stravaActivityResponse);
+            log.info("StravaWebhook, onActivityUpdated, type changed " + fresh.getFirstname() + " " + activityId + " " + updates);
+            return;
+        }
+        log.info("StravaWebhook, onActivityUpdated " + athlete.getFirstname() + " " + activityId + " " + updates);
+    }
+
+    private void onActivityHidden(BootcampAthlete athlete, Long activityId, Map<String, String> updates) throws Exception {
+        if (!confirmedGoneOrHidden(athlete, activityId, "hidden")) {
+            return;
+        }
+        activityProcessFacade.removeActivityEvent(athlete.getId(), activityId);
+        log.info("StravaWebhook, onActivityHidden " + athlete.getFirstname() + " " + activityId + " " + updates);
+    }
+
+    private void onActivityDeleted(BootcampAthlete athlete, Long activityId) throws Exception {
+        if (!confirmedGoneOrHidden(athlete, activityId, "deleted")) {
+            return;
+        }
+        activityProcessFacade.removeActivityEvent(athlete.getId(), activityId);
+        log.info("StravaWebhook, onActivityDeleted " + athlete.getFirstname() + " " + activityId);
+    }
+
+    /** Ask Strava, with the owner's own token, whether the activity really is gone or hidden. Costs one API call. */
+    private boolean confirmedGoneOrHidden(BootcampAthlete athlete, Long activityId, String what) throws Exception {
+        BootcampAthlete fresh = stravaService.refreshToken(athlete);
+        WebhookGuard.Visibility visibility = WebhookGuard.classify(
+                () -> stravaService.getActivityById(activityId, fresh.getAccessToken(), false));
+        if (!WebhookGuard.removalIsGenuine(visibility)) {
+            log.warn("StravaWebhook: " + what + " event for activity " + activityId + " not applied (Strava says " + visibility + ")");
+            return false;
+        }
+        return true;
     }
 
 }
