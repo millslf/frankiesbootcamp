@@ -85,7 +85,8 @@ fi
 
 # --- build
 say "Building ($([ "$SKIP_TESTS" = 1 ] && echo tests skipped || echo with tests))"
-UNCOMMITTED=$(git status --porcelain | grep -v '^??' | wc -l | tr -d ' ')
+# grep -v exits 1 when there is nothing to show (a clean tree), which with pipefail would end the script silently
+UNCOMMITTED=$({ git status --porcelain | grep -v '^??' || true; } | wc -l | tr -d ' ')
 [ "$UNCOMMITTED" = 0 ] || echo "Note: $UNCOMMITTED tracked file(s) have uncommitted changes. They ARE included in this build."
 if [ "$SKIP_TESTS" = 1 ]; then mvn -q -DskipTests package; else mvn -q package; fi
 WAR=target/bootcamp.war
