@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every scored sport with its category and what it earns, for the scoring page. The numbers are read from the scoring
+ * Every scored sport with its category and how many kilometres it adds to your weekly distance goal, for the scoring page. The numbers are read from the scoring
  * code itself (the original sports' constants and the {@link SportCatalog}), so the page cannot drift from the rules.
  * A test fails if a sport the scoring knows has no category here.
  */
@@ -45,7 +45,7 @@ public final class SportRates {
     /**
      * @param label the name the scoring stores for the sport (see BaseSport#getSportType)
      * @param name  what the page shows
-     * @param perKm true when the sport is measured by distance (points per km), false when by moving time (points per hour)
+     * @param perKm true when the sport is measured by distance (km counted per km), false when by moving time (km counted per hour)
      */
     public record Rate(Category category, String label, String name, boolean perKm, double value, String note) {
         public String measuredBy() {
@@ -57,12 +57,17 @@ public final class SportRates {
             return text;
         }
 
-        /** A concrete example: "10 km = 10 points" or "2 hours = 8 points". */
+        /** "1 km counts as" or "1 hour counts as": the unit the sport is measured in. */
+        public String countsAsLabel() {
+            return perKm ? "1 km counts as" : "1 hour counts as";
+        }
+
+        /** A concrete example: "10 km counts as 7.5 km" or "2 hours count as 8 km". */
         public String example() {
             double amount = perKm ? 10 : 2;
-            double points = amount * value;
-            String pointsText = points == Math.rint(points) ? String.valueOf((long) points) : String.format(Locale.ROOT, "%.1f", points);
-            return perKm ? ((long) amount + " km = " + pointsText + " points") : ((long) amount + " hours = " + pointsText + " points");
+            double km = amount * value;
+            String kmText = km == Math.rint(km) ? String.valueOf((long) km) : String.format(Locale.ROOT, "%.1f", km);
+            return perKm ? ((long) amount + " km counts as " + kmText + " km") : ((long) amount + " hours count as " + kmText + " km");
         }
     }
 

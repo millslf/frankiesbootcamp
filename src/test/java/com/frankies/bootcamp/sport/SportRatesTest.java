@@ -93,9 +93,9 @@ class SportRatesTest {
     void examplesReadNaturally() {
         SportRates.Rate pickleball = SportRates.all().stream().filter(r -> r.label().equals("Pickleball")).findFirst().orElseThrow();
         assertEquals("4", pickleball.valueText());
-        assertEquals("2 hours = 8 points", pickleball.example());
+        assertEquals("2 hours count as 8 km", pickleball.example());
         SportRates.Rate road = SportRates.all().stream().filter(r -> r.label().equals("Road ride")).findFirst().orElseThrow();
         assertEquals("0.33", road.valueText());
-        assertEquals("10 km = 3.3 points", road.example());
+        assertEquals("10 km counts as 3.3 km", road.example());
     }
 }

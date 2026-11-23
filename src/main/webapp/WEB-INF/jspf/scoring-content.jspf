@@ -50,12 +50,10 @@
 
             <h2 class="h5 mt-4">How each sport counts</h2>
             <p>Different activities are scaled so that effort is comparable. The yardstick is simple:
-                <strong>1 km of running = 1 point</strong> towards your weekly distance goal. That is roughly the energy of one
-                &ldquo;MET-hour&rdquo;, the standard scientific measure of effort, and every other sport is set to be roughly
-                comparable to it.</p>
+                <strong>1 km of running counts as 1 km</strong> towards your weekly distance goal. That is roughly the energy of one&ldquo;MET-hour&rdquo;, the standard scientific measure of effort, and every other sport is set to be roughly comparable to it.</p>
             <ul>
-                <li>Sports measured by <strong>distance</strong> earn points <em>per km</em> (for example a road ride earns 0.33 points per km because a km on a bike is less effort than a km running).</li>
-                <li>Sports where distance means little (gym, racket sports, yoga, team sports) earn points <em>per hour</em> of moving time.</li>
+                <li>Sports measured by <strong>distance</strong> add a share of each km to your goal (for example every km on a road bike counts as 0.33 km, because a km on a bike is less effort than a km running).</li>
+                <li>Sports where distance means little (gym, racket sports, yoga, team sports) add km <em>per hour</em> of moving time (for example every hour of pickleball counts as 4 km).</li>
             </ul>
             <p class="text-muted small">A competition can choose to count only some of these sports. Anything Strava records that is not listed below is not counted yet.</p>
 
@@ -66,13 +64,13 @@
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-2">
                     <thead>
-                    <tr><th scope="col">Sport</th><th scope="col">Counts as</th><th scope="col" class="text-end">Example</th></tr>
+                    <tr><th scope="col">Sport</th><th scope="col">Adds to your goal</th><th scope="col" class="text-end">Example</th></tr>
                     </thead>
                     <tbody>
                     <% for (com.frankies.bootcamp.sport.SportRates.Rate sportRate : sportCategory.getValue()) { %>
                     <tr>
                         <td><%= sportRate.name() %><% if (!sportRate.note().isEmpty()) { %> <span class="text-muted small">(<%= sportRate.note() %>)</span><% } %></td>
-                        <td><strong><%= sportRate.valueText() %></strong> <%= sportRate.perKm() ? "points per km" : "points per hour" %></td>
+                        <td><%= sportRate.countsAsLabel() %> <strong><%= sportRate.valueText() %> km</strong></td>
                         <td class="text-end text-muted"><%= sportRate.example() %></td>
                     </tr>
                     <% } %>
