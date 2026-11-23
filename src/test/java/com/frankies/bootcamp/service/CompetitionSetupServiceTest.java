@@ -154,6 +154,81 @@ class CompetitionSetupServiceTest {
         assertEquals(2, dbService.createCompetitionWithAdminCount);
     }
 
+    private static final long JULY_FIRST = java.time.LocalDate.parse("2026-07-01").atStartOfDay(java.time.ZoneId.of("Australia/Sydney")).toEpochSecond();
+
+    private static CompetitionSetupService editingService(FakeCompetitionDbService db, java.util.concurrent.atomic.AtomicInteger refreshes, String today) {
+        CompetitionSetupService service = new CompetitionSetupService(db, a -> refreshes.incrementAndGet());
+        service.setClock(java.time.Clock.fixed(java.time.LocalDate.parse(today).atStartOfDay(java.time.ZoneId.of("Australia/Sydney")).toInstant(), java.time.ZoneId.of("UTC")));
+        db.editable = new DBService.CompetitionEditDetails(9L, "Old name", "Australia/Sydney", JULY_FIRST, null, null, 20.0);
+        return service;
+    }
+
+    @Test
+    void beforeTheStartAnAdminCanChangeEverything() throws Exception {
+        FakeCompetitionDbService db = new FakeCompetitionDbService();
+        java.util.concurrent.atomic.AtomicInteger refreshes = new java.util.concurrent.atomic.AtomicInteger();
+        CompetitionSetupService service = editingService(db, refreshes, "2026-06-01");
+
+        service.updateCompetition(athlete("athlete-1", 18.0), 9L, "  New name ", "Australia/Perth", "2026-08-03", "2026-12-14", "30",
+                java.util.List.of("Run", "Walk"));
+
+        assertEquals(1, db.updates.size());
+        Object[] u = db.updates.get(0);
+        assertEquals("New name", u[1]);
+        assertEquals("Australia/Perth", u[2]);
+        assertEquals(java.time.LocalDate.parse("2026-08-03").atStartOfDay(java.time.ZoneId.of("Australia/Perth")).toEpochSecond(), u[3]);
+        assertEquals(java.time.LocalDate.parse("2026-12-14").atStartOfDay(java.time.ZoneId.of("Australia/Perth")).toEpochSecond(), u[4]);
+        assertEquals("Run|Walk", u[5]);
+        assertEquals(30.0, (Double) u[6], 0.0001);
+        assertEquals(0, refreshes.get(), "nothing has started, so there is nothing to rebuild");
+    }
+
+    @Test
+    void afterTheStartOnlyTheNameCanChange() throws Exception {
+        FakeCompetitionDbService db = new FakeCompetitionDbService();
+        java.util.concurrent.atomic.AtomicInteger refreshes = new java.util.concurrent.atomic.AtomicInteger();
+        CompetitionSetupService service = editingService(db, refreshes, "2026-07-02");
+
+        service.updateCompetition(athlete("athlete-1", 18.0), 9L, "Renamed", "Australia/Perth", "2026-01-01", "2026-12-14", "99", java.util.List.of("Run"));
+
+        Object[] u = db.updates.get(0);
+        assertEquals("Renamed", u[1]);
+        assertEquals("Australia/Sydney", u[2], "timezone is kept");
+        assertEquals(JULY_FIRST, u[3], "start date is kept");
+        assertNull(u[4], "end date is kept");
+        assertNull(u[5], "sports are kept");
+        assertEquals(20.0, (Double) u[6], 0.0001, "goal is kept");
+        assertEquals(0, refreshes.get());
+    }
+
+    @Test
+    void movingTheStartIntoThePastRebuildsTheScores() throws Exception {
+        FakeCompetitionDbService db = new FakeCompetitionDbService();
+        java.util.concurrent.atomic.AtomicInteger refreshes = new java.util.concurrent.atomic.AtomicInteger();
+        CompetitionSetupService service = editingService(db, refreshes, "2026-06-01");
+
+        service.updateCompetition(athlete("athlete-1", 18.0), 9L, "Old name", "Australia/Sydney", "2026-05-01", null, "20", null);
+
+        assertEquals(1, refreshes.get());
+    }
+
+    @Test
+    void onlyAnAdminOfARunningCompetitionCanEditIt() {
+        FakeCompetitionDbService db = new FakeCompetitionDbService();
+        CompetitionSetupService service = editingService(db, new java.util.concurrent.atomic.AtomicInteger(), "2026-06-01");
+        db.editable = null;
+        assertThrows(IllegalStateException.class, () -> service.updateCompetition(athlete("athlete-2", 18.0), 9L, "Name", null, "2026-08-01", null, "20", null));
+        assertTrue(db.updates.isEmpty());
+    }
+
+    @Test
+    void editingStillRefusesMarkupInTheName() {
+        FakeCompetitionDbService db = new FakeCompetitionDbService();
+        CompetitionSetupService service = editingService(db, new java.util.concurrent.atomic.AtomicInteger(), "2026-07-02");
+        assertThrows(IllegalArgumentException.class, () -> service.updateCompetition(athlete("athlete-1", 18.0), 9L, "<script>x</script>", null, null, null, null, null));
+        assertTrue(db.updates.isEmpty());
+    }
+
     private static BootcampAthlete athlete(String athleteId, Double goal) {
         BootcampAthlete athlete = new BootcampAthlete();
         athlete.setId(athleteId);
@@ -203,6 +278,20 @@ class CompetitionSetupServiceTest {
             this.createdCompetitionAthleteId = athleteId;
             this.createdCompetitionGoal = startingGoal;
             return 9L;
+        }
+
+        private DBService.CompetitionEditDetails editable;
+        private final List<Object[]> updates = new ArrayList<>();
+
+        @Override
+        public DBService.CompetitionEditDetails findCompetitionForAdmin(long competitionId, String athleteId) {
+            return editable;
+        }
+
+        @Override
+        public void updateCompetitionDetails(long competitionId, String adminAthleteId, String name, String timezone, long startTimestamp,
+                                             Long endTimestamp, String eligibleSports, double adminStartingGoal) {
+            updates.add(new Object[]{competitionId, name, timezone, startTimestamp, endTimestamp, eligibleSports, adminStartingGoal});
         }
 
         @Override

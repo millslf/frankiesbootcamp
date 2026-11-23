@@ -82,6 +82,7 @@
                                 <a class="btn btn-sm btn-outline-primary" href="<%=pageContextPath%>/app/select-competition?competitionId=<%= competition.getId() %>">Open</a>
                                 <% if (managedCompetitionIds.contains(competition.getId())) { %>
                                 <a class="btn btn-sm btn-outline-warning" href="<%=pageContextPath%>/app/competition-invitations?competitionId=<%= competition.getId() %>">Manage invites</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="<%=pageContextPath%>/app/competition-setup?edit=<%= competition.getId() %>">Edit</a>
                                 <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-loading-submit="true" data-loading-message="Ending competition...">
                                     <input type="hidden" name="action" value="end">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
@@ -118,6 +119,7 @@
                                 <a class="btn btn-sm btn-outline-primary" href="<%=pageContextPath%>/app/select-competition?competitionId=<%= competition.getId() %>">Open</a>
                                 <% if (managedCompetitionIds.contains(competition.getId())) { %>
                                 <a class="btn btn-sm btn-outline-warning" href="<%=pageContextPath%>/app/competition-invitations?competitionId=<%= competition.getId() %>">Manage invites</a>
+                                <a class="btn btn-sm btn-outline-secondary" href="<%=pageContextPath%>/app/competition-setup?edit=<%= competition.getId() %>">Edit</a>
                                 <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-loading-submit="true" data-loading-message="Ending competition...">
                                     <input type="hidden" name="action" value="end">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">

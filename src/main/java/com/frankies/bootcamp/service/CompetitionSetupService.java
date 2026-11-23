@@ -32,6 +32,16 @@ public class CompetitionSetupService {
         }
 
         void joinCompetition(long competitionId, String athleteId, double startingGoal) throws SQLException;
+
+        /** The competition if the athlete is an active admin of it and it has not ended; otherwise null. */
+        default DBService.CompetitionEditDetails findCompetitionForAdmin(long competitionId, String athleteId) throws SQLException {
+            return null;
+        }
+
+        default void updateCompetitionDetails(long competitionId, String adminAthleteId, String name, String timezone, long startTimestamp,
+                                              Long endTimestamp, String eligibleSports, double adminStartingGoal) throws SQLException {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private CompetitionRepository competitionRepository;
@@ -66,6 +76,17 @@ public class CompetitionSetupService {
             @Override
             public void joinCompetition(long competitionId, String athleteId, double startingGoal) throws SQLException {
                 dbService.joinCompetition(competitionId, athleteId, startingGoal);
+            }
+
+            @Override
+            public DBService.CompetitionEditDetails findCompetitionForAdmin(long competitionId, String athleteId) throws SQLException {
+                return dbService.findCompetitionForAdmin(competitionId, athleteId);
+            }
+
+            @Override
+            public void updateCompetitionDetails(long competitionId, String adminAthleteId, String name, String timezone, long startTimestamp,
+                                                 Long endTimestamp, String eligibleSports, double adminStartingGoal) throws SQLException {
+                dbService.updateCompetitionDetails(competitionId, adminAthleteId, name, timezone, startTimestamp, endTimestamp, eligibleSports, adminStartingGoal);
             }
         };
         this.athleteRefresh = activityProcessFacade::prepareAthleteSummary;
@@ -110,16 +131,7 @@ public class CompetitionSetupService {
                                          String endDate,
                                          String startingGoal,
                                          java.util.List<String> eligibleSports) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
-        String trimmedName = trimToNull(competitionName);
-        if (trimmedName == null) {
-            throw new IllegalArgumentException("Competition name is required.");
-        }
-        if (trimmedName.length() > MAX_COMPETITION_NAME_LENGTH) {
-            throw new IllegalArgumentException("Competition name is too long (at most " + MAX_COMPETITION_NAME_LENGTH + " characters).");
-        }
-        if (trimmedName.matches("(?s).*[<>\\p{Cntrl}].*")) {
-            throw new IllegalArgumentException("Competition name cannot contain < or > or control characters.");
-        }
+        String trimmedName = validatedName(competitionName);
 
         String resolvedTimezone = trimToNull(timezone);
         if (resolvedTimezone == null) {
@@ -153,6 +165,72 @@ public class CompetitionSetupService {
         limits.checkCanJoin(parsedCompetitionId);
         competitionRepository.joinCompetition(parsedCompetitionId, athlete.getId(), goal);
         athleteRefresh.refresh(athlete);
+    }
+
+    private String validatedName(String competitionName) {
+        String trimmedName = trimToNull(competitionName);
+        if (trimmedName == null) {
+            throw new IllegalArgumentException("Competition name is required.");
+        }
+        if (trimmedName.length() > MAX_COMPETITION_NAME_LENGTH) {
+            throw new IllegalArgumentException("Competition name is too long (at most " + MAX_COMPETITION_NAME_LENGTH + " characters).");
+        }
+        if (trimmedName.matches("(?s).*[<>\\p{Cntrl}].*")) {
+            throw new IllegalArgumentException("Competition name cannot contain < or > or control characters.");
+        }
+        return trimmedName;
+    }
+
+    private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    void setClock(java.time.Clock clock) {
+        this.clock = clock;
+    }
+
+    /** The competition to edit, if the athlete is an active admin of it; otherwise an IllegalStateException. */
+    public DBService.CompetitionEditDetails loadForEdit(BootcampAthlete athlete, long competitionId) throws SQLException {
+        DBService.CompetitionEditDetails details = competitionRepository.findCompetitionForAdmin(competitionId, athlete.getId());
+        if (details == null) {
+            throw new IllegalStateException("Only an admin can edit a competition that is still running.");
+        }
+        return details;
+    }
+
+    public boolean hasStarted(DBService.CompetitionEditDetails details) {
+        return clock.instant().getEpochSecond() >= details.startTimestamp();
+    }
+
+    /**
+     * Until the start date an admin can change everything (name, timezone, dates, sports, their own weekly goal): nobody has any
+     * scores yet. From the start date only the name can change, because dates and sports would change everyone's scores.
+     */
+    public void updateCompetition(BootcampAthlete athlete,
+                                  long competitionId,
+                                  String competitionName,
+                                  String timezone,
+                                  String startDate,
+                                  String endDate,
+                                  String startingGoal,
+                                  java.util.List<String> eligibleSports) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
+        DBService.CompetitionEditDetails details = loadForEdit(athlete, competitionId);
+        String name = validatedName(competitionName);
+        if (hasStarted(details)) {
+            competitionRepository.updateCompetitionDetails(competitionId, athlete.getId(), name, details.timezone(), details.startTimestamp(),
+                    details.endTimestamp(), details.eligibleSports(), details.adminStartingGoal());
+            return;
+        }
+        String resolvedTimezone = trimToNull(timezone);
+        if (resolvedTimezone == null) {
+            resolvedTimezone = details.timezone();
+        }
+        long newStart = parseStartDate(startDate, resolvedTimezone);
+        Long newEnd = parseEndDate(endDate, resolvedTimezone, newStart);
+        String storedSports = com.frankies.bootcamp.sport.EligibleSports.toStored(eligibleSports);
+        double goal = parseStartingGoal(startingGoal, details.adminStartingGoal());
+        competitionRepository.updateCompetitionDetails(competitionId, athlete.getId(), name, resolvedTimezone, newStart, newEnd, storedSports, goal);
+        if (clock.instant().getEpochSecond() >= newStart) {
+            athleteRefresh.refresh(athlete);     // the new start date is already here, so scores now exist to rebuild
+        }
     }
 
     private long parseStartDate(String startDate, String timezone) {

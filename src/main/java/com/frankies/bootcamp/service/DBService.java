@@ -1017,6 +1017,73 @@ public class DBService {
         }
     }
 
+    /** What an admin sees when editing a competition (their own starting goal is the one the form calls the default distance). */
+    public record CompetitionEditDetails(long id, String name, String timezone, long startTimestamp, Long endTimestamp,
+                                         String eligibleSports, double adminStartingGoal) {
+    }
+
+    /** The competition, only if the athlete is an active admin of it and it has not ended; otherwise null. */
+    public CompetitionEditDetails findCompetitionForAdmin(long competitionId, String athleteId) throws SQLException {
+        try (Connection connection = ds.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT c.id, c.name, c.timezone, c.start_timestamp, c.end_timestamp, c.eligible_sports, ca.starting_goal " +
+                             "FROM competitions c JOIN competition_athlete ca ON ca.competition_id = c.id " +
+                             "WHERE c.id = ? AND ca.athlete_id = ? AND ca.role = 'admin' AND ca.status = 'active' AND c.status = 'active'")) {
+            statement.setLong(1, competitionId);
+            statement.setString(2, athleteId);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                long end = rs.getLong("end_timestamp");
+                Long endTimestamp = rs.wasNull() ? null : end;
+                return new CompetitionEditDetails(rs.getLong("id"), rs.getString("name"), rs.getString("timezone"),
+                        rs.getLong("start_timestamp"), endTimestamp, rs.getString("eligible_sports"), rs.getDouble("starting_goal"));
+            }
+        }
+    }
+
+    /** Saves an edit; the admin's own starting goal moves with it. The caller has already checked the athlete is an admin. */
+    public void updateCompetitionDetails(long competitionId, String adminAthleteId, String name, String timezone, long startTimestamp,
+                                         Long endTimestamp, String eligibleSports, double adminStartingGoal) throws SQLException {
+        try (Connection connection = ds.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement update = connection.prepareStatement(
+                        "UPDATE competitions SET name = ?, timezone = ?, start_timestamp = ?, end_timestamp = ?, eligible_sports = ? WHERE id = ?")) {
+                    update.setString(1, name);
+                    update.setString(2, timezone);
+                    update.setLong(3, startTimestamp);
+                    if (endTimestamp == null) {
+                        update.setNull(4, java.sql.Types.BIGINT);
+                    } else {
+                        update.setLong(4, endTimestamp);
+                    }
+                    if (eligibleSports == null || eligibleSports.isBlank()) {
+                        update.setNull(5, java.sql.Types.VARCHAR);
+                    } else {
+                        update.setString(5, eligibleSports);
+                    }
+                    update.setLong(6, competitionId);
+                    update.executeUpdate();
+                }
+                try (PreparedStatement goal = connection.prepareStatement(
+                        "UPDATE competition_athlete SET starting_goal = ? WHERE competition_id = ? AND athlete_id = ?")) {
+                    goal.setDouble(1, adminStartingGoal);
+                    goal.setLong(2, competitionId);
+                    goal.setString(3, adminAthleteId);
+                    goal.executeUpdate();
+                }
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
     public void joinCompetition(long competitionId, String athleteId, double startingGoal) throws SQLException {
         try (
                 Connection connection = ds.getConnection();

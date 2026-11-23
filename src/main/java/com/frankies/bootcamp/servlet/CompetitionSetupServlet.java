@@ -51,7 +51,12 @@ public class CompetitionSetupServlet extends HttpServlet {
                 return;
             }
             req.setAttribute("competitionSetupView", competitionSetupService.loadView(athlete));
-            req.setAttribute("competitionSetupGeneratedName", competitionSetupService.generateCompetitionName());
+            String editId = req.getParameter("edit");
+            if (editId != null && !editId.isBlank()) {
+                applyEditAttributes(req, athlete, Long.parseLong(editId.trim()));
+            } else {
+                req.setAttribute("competitionSetupGeneratedName", competitionSetupService.generateCompetitionName());
+            }
             applyInvitationAttributes(req, athlete);
             req.getRequestDispatcher("/app/competition-setup.jsp").forward(req, resp);
         } catch (IllegalStateException e) {
@@ -93,6 +98,19 @@ public class CompetitionSetupServlet extends HttpServlet {
                 req.getSession().removeAttribute("competitionSetupCreateInFlight");
                 resp.sendRedirect(req.getContextPath() + "/app/competition-invitations?competitionId=" + competitionId);
                 return;
+            } else if ("update".equals(action)) {
+                competitionSetupService.updateCompetition(
+                        athlete,
+                        Long.parseLong(req.getParameter("competitionId").trim()),
+                        req.getParameter("competitionName"),
+                        req.getParameter("timezone"),
+                        req.getParameter("startDate"),
+                        req.getParameter("endDate"),
+                        req.getParameter("startingGoal"),
+                        req.getParameterValues("eligibleSports") == null ? null : java.util.Arrays.asList(req.getParameterValues("eligibleSports"))
+                );
+                resp.sendRedirect(req.getContextPath() + "/app/competitions");
+                return;
             } else if ("join".equals(action)) {
                 competitionSetupService.joinCompetition(
                         athlete,
@@ -130,10 +148,26 @@ public class CompetitionSetupServlet extends HttpServlet {
     private void reloadWithError(HttpServletRequest req, HttpServletResponse resp, String error) throws ServletException, IOException, SQLException {
         BootcampAthlete athlete = requireLinkedAthlete(req);
         req.setAttribute("competitionSetupView", competitionSetupService.loadView(athlete));
-        req.setAttribute("competitionSetupGeneratedName", competitionSetupService.generateCompetitionName());
+        if ("update".equals(req.getParameter("action"))) {
+            try {
+                applyEditAttributes(req, athlete, Long.parseLong(req.getParameter("competitionId").trim()));
+            } catch (IllegalStateException | NumberFormatException e) {
+                resp.sendRedirect(req.getContextPath() + "/app/competitions");
+                return;
+            }
+        } else {
+            req.setAttribute("competitionSetupGeneratedName", competitionSetupService.generateCompetitionName());
+        }
         applyInvitationAttributes(req, athlete);
         req.setAttribute("competitionSetupError", error);
         req.getRequestDispatcher("/app/competition-setup.jsp").forward(req, resp);
+    }
+
+    /** Puts the competition being edited on the request so the page shows the edit form. */
+    private void applyEditAttributes(HttpServletRequest req, BootcampAthlete athlete, long competitionId) throws SQLException {
+        com.frankies.bootcamp.service.DBService.CompetitionEditDetails details = competitionSetupService.loadForEdit(athlete, competitionId);
+        req.setAttribute("competitionEdit", details);
+        req.setAttribute("competitionEditStarted", competitionSetupService.hasStarted(details));
     }
 
     private void applyInvitationAttributes(HttpServletRequest req, BootcampAthlete athlete) throws SQLException {

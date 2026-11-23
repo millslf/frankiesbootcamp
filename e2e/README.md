@@ -11,3 +11,5 @@ dialog while the policy is ENFORCED, fails on any policy violation or script err
 Start the test server with `$env:CSP_MODE = "enforce"` (PowerShell) before `start-test-server.ps1`, run `e2e/run-all.sh` to create the
 data, then: `cd e2e/browser; npm install; npx playwright install chromium; node csp-browser-check.js`.
 Production runs in `report-only` until this passes on the real site; set `CSP_MODE=enforce` there to switch it on.
+
+`e2e/browser/wizard-browser-check.js` covers the two-step create wizard and editing a competition (before it starts: everything; after: only the name; a non-admin is refused). It makes its own test users, so run it LAST on a fresh database, in this order: `run-all.sh`, then `csp-browser-check.js`, then `wizard-browser-check.js` (the fake Strava hands out athlete ids in order, and the webhook scenario expects Alice and Bob to get the first ones).
