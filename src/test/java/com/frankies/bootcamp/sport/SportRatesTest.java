@@ -70,7 +70,10 @@ class SportRatesTest {
     @Test
     void swimAndGolfAreOnTheirNewValues() {
         assertEquals(3.5, SportFactory.getSport(oneKmOneHour("Swim", "Swim")).getCalculatedDistance(), 0.0001);
-        assertEquals(1.7, SportFactory.getSport(oneKmOneHour("Golf", "Golf")).getCalculatedDistance(), 0.0001);
+        assertEquals(0.8, SportFactory.getSport(oneKmOneHour("Golf", "Golf")).getCalculatedDistance(), 0.0001);
+        // a golf km sits between a walk km (0.75) and a hike km (0.85)
+        assertTrue(SportFactory.getSport(oneKmOneHour("Golf", "Golf")).getCalculatedDistance() > SportFactory.getSport(oneKmOneHour("Walk", "Walk")).getCalculatedDistance());
+        assertTrue(SportFactory.getSport(oneKmOneHour("Golf", "Golf")).getCalculatedDistance() < SportFactory.getSport(oneKmOneHour("Hike", "Hike")).getCalculatedDistance());
     }
 
     @Test
