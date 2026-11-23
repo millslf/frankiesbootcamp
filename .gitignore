@@ -39,3 +39,5 @@ src/main/resources/credentials.json
 
 ### Mac OS ###
 .DS_Store
+# deploy settings (key path, host)
+scripts/deploy.local.env
