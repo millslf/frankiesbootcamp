@@ -11,14 +11,14 @@ EID=$(sql "SELECT id FROM test_strava_athlete WHERE firstname='Erin' LIMIT 1"); 
 # a known mix inside the competition window, on top of the generated history
 sql "DELETE FROM test_strava_activity WHERE athlete_id=$EID"
 NOW=$(date +%s)
-for spec in "Run:Run:8000:2700" "Walk:Walk:5000:3600" "Swim:Swim:1500:2400" "Ride:Ride:30000:4500"; do
+for spec in "Run:Run:8000:2700" "Walk:Walk:5000:3600" "Swim:Swim:1500:2400" "Ride:Ride:30000:4500" "Pickleball:Pickleball:0:7200"; do
   IFS=: read t s d m <<< "$spec"
   sql "INSERT INTO test_strava_activity (athlete_id,name,type,sport_type,distance_m,moving_time_s,elapsed_time_s,start_epoch) VALUES ($EID,'Mix $t','$t','$s',$d,$m,$m,$((NOW-86400*(RANDOM%5+2))))"
 done
 
 echo "  -- the creation form offers the sports"
 c=$(code -b $E -c $E $B/app/competition-setup)
-grep -q 'name="eligibleSports"' $T/out.html && grep -q "Road ride" $T/out.html && ok "form has the sport tick-boxes (including Road ride)" || bad "no sport picker on the form"
+grep -q 'name="eligibleSports"' $T/out.html && grep -q "Road ride" $T/out.html && grep -q "Pickleball" $T/out.html && grep -q "Yoga" $T/out.html && ok "form has the sport tick-boxes (including Road ride, Pickleball and Yoga)" || bad "no sport picker on the form, or the new sports are missing from it"
 
 START=$(date -d "-30 days" +%Y-%m-%d)
 echo "  -- an unknown sport is refused"
@@ -44,7 +44,9 @@ sleep 10
 TYPES=$(sql "SELECT GROUP_CONCAT(DISTINCT d.sport_type ORDER BY d.sport_type) FROM competition_activity_detail d JOIN competition_athlete ca ON ca.id=d.competition_athlete_id WHERE ca.competition_id=$ALL")
 echo "  sports scored in Everything: ${TYPES:-none}"
 N=$(echo "$TYPES" | tr ',' '\n' | grep -c .)
-[ "$N" -ge 4 ] && ok "all four sports were scored ($TYPES)" || bad "expected 4 sports, got: $TYPES"
+[ "$N" -ge 5 ] && ok "all five sports were scored ($TYPES)" || bad "expected 5 sports, got: $TYPES"
+PB=$(sql "SELECT ROUND(SUM(d.calculated_distance),2) FROM competition_activity_detail d JOIN competition_athlete ca ON ca.id=d.competition_athlete_id WHERE ca.competition_id=$ALL AND d.sport_type='Pickleball'")
+awk -v v="$PB" 'BEGIN{exit !(v>7.99 && v<8.01)}' && ok "2 hours of pickleball scored 8 points (it used to be ignored)" || bad "pickleball scored '$PB', expected 8.00"
 
 echo "  -- the competitions page says what counts"
 c=$(code -b $E -c $E $B/app/competitions)
