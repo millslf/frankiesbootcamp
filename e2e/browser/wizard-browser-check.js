@@ -115,6 +115,26 @@ const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0,
   await page.goto(BASE + '/app/competitions', { waitUntil: 'networkidle' });
   check((await page.locator('li.list-group-item', { hasText: 'Hijacked' }).count()) === 0, 'and cannot rename it by posting directly', 'a non-admin renamed the competition');
 
+  console.log('== Search existing users: only from 3 letters, and as you type');
+  const compId = href.split('=')[1];
+  await page.goto(`${BASE}/app/competition-invitations?competitionId=${compId}`, { waitUntil: 'networkidle' });
+  const box = page.locator('input[name="q"]');
+  await box.fill('St');
+  await page.waitForTimeout(700);
+  check((await page.locator('[data-candidate-results]').innerText()).includes('at least 3 letters'), 'two letters: asks for at least 3', 'no hint for two letters');
+  check((await page.locator('[data-candidate-results] .list-group-item').count()) === 0, 'two letters: nothing is listed', 'two letters listed people');
+  await box.fill('Str');
+  await page.locator('[data-candidate-results] .list-group-item').first().waitFor({ timeout: 5000 }).catch(() => {});
+  const found = await page.locator('[data-candidate-results]').innerText();
+  check(found.includes('Stranger'), 'three letters: the person appears without pressing Search', 'no result for "Str": ' + found.replace(/\s+/g, ' ').slice(0, 120));
+  check(page.url().includes('competitionId') && !page.url().includes('q='), 'the page did not reload', 'the page reloaded');
+  await box.fill('Zzzzqq');
+  await page.waitForTimeout(900);
+  check((await page.locator('[data-candidate-results]').innerText()).includes('No one found'), 'no match says so', 'no "No one found" message');
+  const direct = await page.request.get(`${BASE}/app/competition-invitations?competitionId=${compId}&q=St`);
+  check(!(await direct.text()).includes('Stranger'), 'asking the server directly with 2 letters returns no people', 'the server listed people for 2 letters');
+  noProblems('search');
+
   await browser.close();
   console.log('\nfailures: ' + failures);
   process.exit(failures);

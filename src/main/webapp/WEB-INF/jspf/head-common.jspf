@@ -29,9 +29,17 @@
             var strava = event.target.closest && event.target.closest('[data-link-strava]');
             if (strava && typeof window.linkStravaPopup === 'function') { window.linkStravaPopup(); }
         }, true);
+        // A profile picture that fails to load is replaced by the placeholder icon that follows it (was an inline onerror).
+        document.addEventListener('error', function (event) {
+            var img = event.target;
+            if (img && img.tagName === 'IMG' && img.classList.contains('user-avatar')) {
+                img.style.display = 'none';
+                if (img.nextElementSibling) { img.nextElementSibling.classList.remove('d-none'); }
+            }
+        }, true);
         document.addEventListener('submit', function (event) {
             var form = event.target;
-            var message = form && form.getAttribute ? form.getAttribute('data-confirm') : null;
+            var message =form && form.getAttribute ? form.getAttribute('data-confirm') : null;
             if (message && !window.confirm(message)) { event.preventDefault(); }
         }, true);
 

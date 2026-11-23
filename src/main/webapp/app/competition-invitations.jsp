@@ -156,14 +156,15 @@
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-body p-4">
                     <h2 class="h5 mb-3">Search existing users by name</h2>
-                    <form class="mb-3" method="get" action="<%=pageContextPath%>/app/competition-invitations">
+                    <form class="mb-3" method="get" action="<%=pageContextPath%>/app/competition-invitations" data-candidate-search>
                         <input type="hidden" name="competitionId" value="<%= view == null ? "" : view.getCompetitionId() %>">
                         <div class="input-group">
-                            <input class="form-control" name="q" value="<%= escapeHtml(view == null || view.getSearchQuery() == null ? "" : view.getSearchQuery()) %>" placeholder="name">
+                            <input class="form-control" name="q" autocomplete="off" value="<%= escapeHtml(view == null || view.getSearchQuery() == null ? "" : view.getSearchQuery()) %>" placeholder="Type at least 3 letters of a name">
                             <button class="btn btn-outline-primary" type="submit">Search</button>
                         </div>
                     </form>
 
+                    <div data-candidate-results aria-live="polite">
                     <% if (view != null && view.getCandidates() != null && !view.getCandidates().isEmpty()) { %>
                     <div class="list-group">
                         <% for (CompetitionInviteCandidateView candidate : view.getCandidates()) { %>
@@ -172,7 +173,7 @@
                                 <div>
                                     <div class="d-flex align-items-center gap-2">
                                         <% if (candidate.getProfileMedium() != null && !candidate.getProfileMedium().isBlank()) { %>
-                                        <img class="user-avatar" src="<%= escapeHtml(candidate.getProfileMedium()) %>" alt="" onerror="this.style.display='none';this.nextElementSibling.classList.remove('d-none');">
+                                        <img class="user-avatar" src="<%= escapeHtml(candidate.getProfileMedium()) %>" alt="">
                                         <span class="user-avatar-placeholder d-none"><i class="bi bi-person"></i></span>
                                         <% } else { %>
                                         <span class="user-avatar-placeholder"><i class="bi bi-person"></i></span>
@@ -202,8 +203,10 @@
                         <% } %>
                     </div>
                     <% } else { %>
-                    <div class="alert alert-info mb-0">Search for people to invite.</div>
+                    <% String typedQuery = view == null || view.getSearchQuery() == null ? "" : view.getSearchQuery().trim(); %>
+                    <div class="alert alert-info mb-0"><%= typedQuery.isEmpty() ? "Type at least 3 letters of a name to search." : (typedQuery.length() < 3 ? "Keep typing: at least 3 letters." : "No one found with that name.") %></div>
                     <% } %>
+                    </div>
                 </div>
             </div>
 
@@ -218,7 +221,7 @@
                         <div class="list-group-item">
                             <div class="d-flex align-items-center gap-2">
                                 <% if (accepted.getProfileMedium() != null && !accepted.getProfileMedium().isBlank()) { %>
-                                <img class="user-avatar" src="<%= escapeHtml(accepted.getProfileMedium()) %>" alt="" onerror="this.style.display='none';this.nextElementSibling.classList.remove('d-none');">
+                                <img class="user-avatar" src="<%= escapeHtml(accepted.getProfileMedium()) %>" alt="">
                                 <span class="user-avatar-placeholder d-none"><i class="bi bi-person"></i></span>
                                 <% } else { %>
                                 <span class="user-avatar-placeholder"><i class="bi bi-person"></i></span>
@@ -368,15 +371,59 @@
             modal.hide();
         });
 
-        document.querySelectorAll('form[data-invite-form="candidate"]').forEach(function (form) {
-            form.addEventListener('submit', function () {
-                const hiddenMessage = form.querySelector('input[name="message"]');
-                if (hiddenMessage) {
-                    hiddenMessage.value = messageField.value;
-                }
-            });
-        });
+        document.addEventListener('submit', function (event) {
+            const form = event.target;
+            if (!form || !form.matches || !form.matches('form[data-invite-form="candidate"]')) { return; }
+            const hiddenMessage = form.querySelector('input[name="message"]');
+            if (hiddenMessage) {
+                hiddenMessage.value = messageField.value;
+            }
+        }, true);
         }
+
+        // Search as you type, but only from 3 letters, so one letter does not list half the site.
+        (function liveSearch() {
+            const searchForm = document.querySelector('form[data-candidate-search]');
+            const results = document.querySelector('[data-candidate-results]');
+            if (!searchForm || !results || !window.fetch || !window.DOMParser) { return; }
+            const input = searchForm.querySelector('input[name="q"]');
+            const MIN_LETTERS = 3;
+            let timer = null;
+            let latest = 0;
+            function showHint(text) {
+                const hint = document.createElement('div');
+                hint.className = 'alert alert-info mb-0';
+                hint.textContent = text;
+                results.replaceChildren(hint);
+            }
+            function search() {
+                const query = input.value.trim();
+                if (query.length < MIN_LETTERS) {
+                    latest++;
+                    showHint(query.length === 0 ? 'Type at least ' + MIN_LETTERS + ' letters of a name to search.' : 'Keep typing: at least ' + MIN_LETTERS + ' letters.');
+                    return;
+                }
+                const ticket = ++latest;
+                const params = new URLSearchParams(new FormData(searchForm));
+                fetch(searchForm.getAttribute('action') + '?' + params.toString(), { credentials: 'include', loadingOverlay: false, headers: { 'X-Requested-With': 'fetch' } })
+                    .then(function (response) { return response.text(); })
+                    .then(function (html) {
+                        if (ticket !== latest) { return; }      // a newer search is already on its way
+                        const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-candidate-results]');
+                        if (fresh) { results.replaceChildren.apply(results, Array.from(fresh.childNodes)); }
+                    })
+                    .catch(function () { if (ticket === latest) { showHint('The search did not work. Try again.'); } });
+            }
+            input.addEventListener('input', function () {
+                window.clearTimeout(timer);
+                timer = window.setTimeout(search, 300);
+            });
+            searchForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                window.clearTimeout(timer);
+                search();
+            });
+        })();
 
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', initRewriteInviteMessage);

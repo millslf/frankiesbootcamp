@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class CompetitionInvitationService {
+    static final int MIN_SEARCH_LETTERS = 3;
     private static final Pattern EMAIL_SPLIT = Pattern.compile("[,;\\n\\r\\t ]+");
 
     interface InvitationRepository {
@@ -167,7 +168,8 @@ public class CompetitionInvitationService {
         CompetitionSummaryView competition = repository.findCompetition(competitionId);
         List<BootcampAthlete> accepted = repository.listCompetitionAthletes(competitionId);
         List<CompetitionInvitationView> pending = repository.listPendingInvitationsForCompetition(competitionId);
-        List<CompetitionInviteCandidateView> candidates = query == null || query.isBlank()
+        // At least 3 letters, on the server too, so the search cannot be used to list everyone on the site.
+        List<CompetitionInviteCandidateView> candidates = query == null || query.trim().length() < MIN_SEARCH_LETTERS
                 ? List.of()
                 : repository.searchInviteCandidates(competitionId, query.trim());
         return new CompetitionInvitationPageView(
