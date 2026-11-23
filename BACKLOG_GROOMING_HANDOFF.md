@@ -314,6 +314,8 @@ These were identified as the highest-value missing additions.
   - Today athletes mark/clear their own sick weeks (`competition_athlete_sick_week`, current competitions only). New rule: the athlete requests, a competition admin approves, and only approved requests change scoring.
   - Depends on `FBC-54` (who may approve); natural home for the approval queue is `FBC-14` (competition admin console); reuse the `FBC-89` invitation CTA/notification pattern.
   - Open questions: who approves when the requester is the only admin, retroactive requests and cut-off, cap per competition, revoking approvals, what a pending request shows. Existing sick weeks would be grandfathered as approved.
+- `FBC-37` first slice built: choose which sports count when creating a competition (default: all). Remaining: edit an existing competition's sports (needs a rebuild of every member), show the sports on the invitation page, and the related per-competition distance ratios (`FBC-38`).
+- Scoring discussion (not decided): add a +0.10 "goal achieved" bonus at 100% of the weekly goal and/or a small consecutive-goal-week streak bonus, through a per-competition scoring version so existing competitions are unchanged. Effort-based scoring: prefer speed-aware MET values (no device and no extra Strava permission) with heart rate only as an optional adjustment; first store the HR/effort fields as a shadow metric (`FBC-93`) to see the real coverage across athletes.
 - Ops plan, webhook flow and UAT/test-mode design: `docs/ops/strava-webhook-deploy-and-uat-plan.md`.
 - Insights "Hall of fame" awards and animated position chart are built locally and not yet deployed (see `SESSION_HANDOFF.md`).
 
