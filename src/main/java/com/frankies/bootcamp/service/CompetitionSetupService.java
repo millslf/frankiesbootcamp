@@ -31,6 +31,7 @@ public class CompetitionSetupService {
     private CompetitionRepository competitionRepository;
     private AthleteRefresh athleteRefresh;
     private AiMessageService aiMessageService;
+    private CompetitionLimitService limits = CompetitionLimitService.disabled();
 
     @FunctionalInterface
     interface AthleteRefresh {
@@ -38,7 +39,8 @@ public class CompetitionSetupService {
     }
 
     @Inject
-    public CompetitionSetupService(DBService dbService, ActivityProcessFacade activityProcessFacade) {
+    public CompetitionSetupService(DBService dbService, ActivityProcessFacade activityProcessFacade, CompetitionLimitService limits) {
+        this.limits = limits;
         this.competitionRepository = new CompetitionRepository() {
             @Override
             public List<CompetitionSummaryView> listJoinableCompetitions(String athleteId) throws SQLException {
@@ -100,7 +102,10 @@ public class CompetitionSetupService {
         Long endTimestamp = parseEndDate(endDate, resolvedTimezone, startTimestamp);
         double goal = parseStartingGoal(startingGoal, athlete.getGoal());
 
+        // Limits count permanent logs, so deleting a competition later never frees a slot inside the 30-day window.
+        limits.checkCanCreateCompetition(athlete.getId());
         long competitionId = competitionRepository.createCompetitionWithAdmin(trimmedName, resolvedTimezone, startTimestamp, endTimestamp, athlete.getId(), goal);
+        limits.recordCompetitionCreated(athlete.getId(), competitionId);
         athleteRefresh.refresh(athlete);
         return competitionId;
     }
@@ -116,6 +121,7 @@ public class CompetitionSetupService {
         }
 
         double goal = parseStartingGoal(startingGoal, athlete.getGoal());
+        limits.checkCanJoin(parsedCompetitionId);
         competitionRepository.joinCompetition(parsedCompetitionId, athlete.getId(), goal);
         athleteRefresh.refresh(athlete);
     }

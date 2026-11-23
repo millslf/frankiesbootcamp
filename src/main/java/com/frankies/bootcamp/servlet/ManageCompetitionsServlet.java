@@ -97,6 +97,11 @@ public class ManageCompetitionsServlet extends BootcampServlet {
                     response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only competition admins can delete a competition.");
                     return;
                 }
+                // Deleting wipes everyone's history, so it is only for a competition you are alone in. Otherwise end it.
+                if (dbService.listCompetitionAthletes(competitionId).size() > 1) {
+                    response.sendRedirect(buildLeaveErrorRedirect(request.getContextPath(), "delete-has-members"));
+                    return;
+                }
                 dbService.deleteCompetition(competitionId, athlete.getId());
             } else if ("join".equals(action)) {
                 competitionSetupService.joinCompetition(athlete, request.getParameter("competitionId"), request.getParameter("joinStartingGoal"));

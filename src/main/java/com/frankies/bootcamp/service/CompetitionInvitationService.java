@@ -49,9 +49,10 @@ public class CompetitionInvitationService {
 
     private final InvitationRepository repository;
     private final CompetitionInvitationEmailService emailService;
+    private final CompetitionLimitService limits;
 
     @Inject
-    public CompetitionInvitationService(DBService dbService, CompetitionInvitationEmailService emailService) {
+    public CompetitionInvitationService(DBService dbService, CompetitionInvitationEmailService emailService, CompetitionLimitService limits) {
         this.repository = new InvitationRepository() {
             @Override
             public boolean isCompetitionAdmin(long competitionId, String athleteId) throws SQLException {
@@ -139,16 +140,23 @@ public class CompetitionInvitationService {
             }
         };
         this.emailService = emailService;
+        this.limits = limits;
     }
 
     protected CompetitionInvitationService() {
         this.repository = null;
         this.emailService = null;
+        this.limits = null;
     }
 
     CompetitionInvitationService(InvitationRepository repository, CompetitionInvitationEmailService emailService) {
+        this(repository, emailService, CompetitionLimitService.disabled());
+    }
+
+    CompetitionInvitationService(InvitationRepository repository, CompetitionInvitationEmailService emailService, CompetitionLimitService limits) {
         this.repository = repository;
         this.emailService = emailService;
+        this.limits = limits;
     }
 
     public boolean isAdmin(long competitionId, String athleteId) throws SQLException {
@@ -203,6 +211,9 @@ public class CompetitionInvitationService {
         Map<String, String> normalizedToOriginal = splitEmails(rawEmails);
         List<InviteRecord> created = new ArrayList<>();
         List<String> errors = new ArrayList<>();
+        String message = limits.sanitizeInviteMessage(customMessage);
+        // How many more this sender can send into this competition right now (competition size, per-user and app-wide caps).
+        CompetitionLimitService.InviteCapacity capacity = limits.inviteCapacity(competitionId, invitedByUserId);
         for (Map.Entry<String, String> entry : normalizedToOriginal.entrySet()) {
             String normalizedEmail = entry.getKey();
             if (!isValidEmail(normalizedEmail)) {
@@ -213,9 +224,18 @@ public class CompetitionInvitationService {
                 errors.add(EmailDisplayUtil.maskEmail(entry.getValue()) + ": already invited");
                 continue;
             }
+            if (created.size() >= capacity.remaining()) {
+                errors.add(EmailDisplayUtil.maskEmail(entry.getValue()) + ": not sent, " + capacity.limitReason());
+                continue;
+            }
+            if (!limits.recipientAllowed(normalizedEmail)) {
+                errors.add(EmailDisplayUtil.maskEmail(entry.getValue()) + ": not sent, this address has received too many invitations recently");
+                continue;
+            }
             long invitationId = createSingleInvitation(competitionId, normalizedEmail, null, invitedByUserId);
+            limits.recordInviteSent(invitedByUserId, competitionId, normalizedEmail);
             created.add(new InviteRecord(invitationId, normalizedEmail, null));
-            sendInvitationEmail(competitionId, invitationId, normalizedEmail, customMessage, request);
+            sendInvitationEmail(competitionId, invitationId, normalizedEmail, message, request);
         }
         return new InviteSubmissionResult(created, errors);
     }
@@ -231,8 +251,16 @@ public class CompetitionInvitationService {
         if (repository.hasActiveInvitationForEmail(competitionId, normalizedEmail) || (invitedUserId != null && repository.hasActiveInvitationForUser(competitionId, invitedUserId))) {
             throw new IllegalArgumentException("Selected athlete already has a pending invite.");
         }
+        CompetitionLimitService.InviteCapacity capacity = limits.inviteCapacity(competitionId, invitedByUserId);
+        if (capacity.remaining() < 1) {
+            throw new CompetitionLimitService.LimitExceededException("Invitation not sent: " + capacity.limitReason() + ".");
+        }
+        if (!limits.recipientAllowed(normalizedEmail)) {
+            throw new CompetitionLimitService.LimitExceededException("Invitation not sent: this address has received too many invitations recently.");
+        }
         long invitationId = createSingleInvitation(competitionId, normalizedEmail, invitedUserId, invitedByUserId);
-        sendInvitationEmail(competitionId, invitationId, normalizedEmail, customMessage, request);
+        limits.recordInviteSent(invitedByUserId, competitionId, normalizedEmail);
+        sendInvitationEmail(competitionId, invitationId, normalizedEmail, limits.sanitizeInviteMessage(customMessage), request);
         return new InviteRecord(invitationId, normalizedEmail, invitedUserId);
     }
 
@@ -250,6 +278,11 @@ public class CompetitionInvitationService {
         }
         if (athlete == null || athlete.getId() == null || athlete.getId().isBlank()) {
             return InvitationDecisionResult.error("Strava link required.");
+        }
+        try {
+            limits.checkCanAccept(invitation.getCompetitionId());
+        } catch (CompetitionLimitService.LimitExceededException e) {
+            return InvitationDecisionResult.error(e.getMessage());
         }
         repository.acceptInvitation(invitationId, athlete.getId(), startingGoal);
         return InvitationDecisionResult.success("Invitation accepted.");

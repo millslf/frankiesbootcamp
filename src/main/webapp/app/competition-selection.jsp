@@ -23,7 +23,9 @@
     java.util.Set<Long> managedCompetitionIds = managedCompetitionIdsAttr instanceof java.util.Set<?> ? (java.util.Set<Long>) managedCompetitionIdsAttr : java.util.Set.of();
     boolean selectedCompetitionAdmin = selectedCompetitionAdminAttr instanceof Boolean && (Boolean) selectedCompetitionAdminAttr;
     String leaveError = request.getParameter("leaveError");
-    String leaveErrorMessage = "last-admin".equals(leaveError) ? "You are the last admin for this competition." : null;
+    String leaveErrorMessage = "last-admin".equals(leaveError) ? "You are the last admin for this competition."
+            : "delete-has-members".equals(leaveError) ? "You can only delete a competition while you are its only member. End it instead to keep everyone's history."
+            : null;
     String displayName = (onboardingUser == null || onboardingUser.getDisplayName() == null || onboardingUser.getDisplayName().isBlank())
             ? "there"
             : onboardingUser.getDisplayName();

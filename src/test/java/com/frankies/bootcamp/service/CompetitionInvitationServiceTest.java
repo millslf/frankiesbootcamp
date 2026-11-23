@@ -101,6 +101,76 @@ class CompetitionInvitationServiceTest {
         assertTrue(repository.invites.isEmpty());
     }
 
+    @Test
+    void bulkInviteStopsAtTheRemainingCompetitionSpaceAndExplainsWhy() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.competitions.put(7L, new CompetitionSummaryView(7L, "Winter Bootcamp", "Australia/Sydney", Instant.now().getEpochSecond(), null, "active"));
+        FakeLimitsRepository limitsRepo = new FakeLimitsRepository();
+        limitsRepo.activeMembers = 28;   // 30 allowed, so only 2 more can go out
+        RecordingEmailService emailService = new RecordingEmailService();
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, emailService,
+                new CompetitionLimitService(limitsRepo, CompetitionLimitService.Limits.defaults()));
+
+        CompetitionInvitationService.InviteSubmissionResult result = service.inviteByEmails(7L, "usr-admin",
+                "a@example.com, b@example.com, c@example.com, d@example.com", null, null);
+
+        assertEquals(2, result.createdInvites().size());
+        assertEquals(2, emailService.sentSubjects.size());
+        assertEquals(2, limitsRepo.loggedInvites.size());
+        assertEquals(2, result.errors().size());
+        assertTrue(result.errors().get(0).contains("full"));
+    }
+
+    @Test
+    void inviteEmailsGetTheMessageCleanedOfLinks() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.competitions.put(7L, new CompetitionSummaryView(7L, "Winter Bootcamp", "Australia/Sydney", Instant.now().getEpochSecond(), null, "active"));
+        RecordingEmailService emailService = new RecordingEmailService();
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, emailService,
+                new CompetitionLimitService(new FakeLimitsRepository(), CompetitionLimitService.Limits.defaults()));
+
+        service.inviteByEmails(7L, "usr-admin", "a@example.com", "Join us! https://phish.example/login", null);
+
+        assertTrue(emailService.sentBodies.get(0).contains("Join us!"));
+        assertFalse(emailService.sentBodies.get(0).contains("phish.example"));
+    }
+
+    @Test
+    void aSenderWhoHasUsedTheirDailyQuotaCannotInviteAtAllEvenInAFreshCompetition() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.competitions.put(8L, new CompetitionSummaryView(8L, "Fresh Comp", "Australia/Sydney", Instant.now().getEpochSecond(), null, "active"));
+        FakeLimitsRepository limitsRepo = new FakeLimitsRepository();
+        limitsRepo.invitesSentByUserToday = 30;   // sent from an earlier competition that has since been deleted
+        limitsRepo.invitesSentByUserThisMonth = 30;
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, new RecordingEmailService(),
+                new CompetitionLimitService(limitsRepo, CompetitionLimitService.Limits.defaults()));
+
+        CompetitionInvitationService.InviteSubmissionResult result = service.inviteByEmails(8L, "usr-admin", "x@example.com", null, null);
+
+        assertEquals(0, result.createdInvites().size());
+        assertTrue(result.errors().get(0).contains("daily"));
+        assertThrows(CompetitionLimitService.LimitExceededException.class,
+                () -> service.inviteExistingUser(8L, "usr-admin", "athlete-9", "nine@example.com", null, null));
+    }
+
+    @Test
+    void anInvitationCannotBeAcceptedIntoAFullCompetition() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.competitions.put(7L, new CompetitionSummaryView(7L, "Winter Bootcamp", "Australia/Sydney", Instant.now().getEpochSecond(), null, "active"));
+        CompetitionInvitationView invitation = repository.createStoredInvitation(7L, "athlete@example.com", "usr-1");
+        FakeLimitsRepository limitsRepo = new FakeLimitsRepository();
+        limitsRepo.activeMembers = 30;
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, new RecordingEmailService(),
+                new CompetitionLimitService(limitsRepo, CompetitionLimitService.Limits.defaults()));
+        com.frankies.bootcamp.model.BootcampAthlete athlete = new com.frankies.bootcamp.model.BootcampAthlete();
+        athlete.setId("athlete-1");
+
+        CompetitionInvitationService.InvitationDecisionResult result = service.acceptInvitation(invitation.getId(), athlete, 20.0, "usr-1");
+
+        assertFalse(result.success());
+        assertTrue(result.message().contains("full"));
+    }
+
     private static final class RecordingEmailService extends CompetitionInvitationEmailService {
         private final List<String> sentSubjects = new ArrayList<>();
         private final List<String> sentBodies = new ArrayList<>();
