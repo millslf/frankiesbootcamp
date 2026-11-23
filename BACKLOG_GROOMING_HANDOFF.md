@@ -308,6 +308,15 @@ Resume with:
 
 These were identified as the highest-value missing additions.
 
+## Added 2026-11-23
+
+- `FBC-100` Rethink sick weeks: request and admin approval instead of self-service (label `needs-triage`, relates to `FBC-54`).
+  - Today athletes mark/clear their own sick weeks (`competition_athlete_sick_week`, current competitions only). New rule: the athlete requests, a competition admin approves, and only approved requests change scoring.
+  - Depends on `FBC-54` (who may approve); natural home for the approval queue is `FBC-14` (competition admin console); reuse the `FBC-89` invitation CTA/notification pattern.
+  - Open questions: who approves when the requester is the only admin, retroactive requests and cut-off, cap per competition, revoking approvals, what a pending request shows. Existing sick weeks would be grandfathered as approved.
+- Ops plan, webhook flow and UAT/test-mode design: `docs/ops/strava-webhook-deploy-and-uat-plan.md`.
+- Insights "Hall of fame" awards and animated position chart are built locally and not yet deployed (see `SESSION_HANDOFF.md`).
+
 ## Remaining backlog still to prioritize / prompt
 
 Not yet shaped in this grooming pass:
