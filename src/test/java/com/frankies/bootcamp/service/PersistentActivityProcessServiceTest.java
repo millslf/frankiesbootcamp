@@ -162,6 +162,32 @@ class PersistentActivityProcessServiceTest {
     }
 
     @Test
+    void anAthleteInSeveralCompetitionsIsFetchedFromStravaOnlyOnce() throws Exception {
+        BootcampAthlete athlete = createAthlete("athlete-once", "Once", "Only", 20.0);
+        FakeDBService db = new FakeDBService(List.of(athlete));
+        db.athleteIdsByCompetitionAthleteId.put(1L, athlete.getId());
+        db.athleteIdsByCompetitionAthleteId.put(2L, athlete.getId());
+        db.athleteIdsByCompetitionAthleteId.put(3L, athlete.getId());
+        long later = BootcampConstants.START_TIMESTAMP + 2 * BootcampConstants.WEEK_IN_SECONDS;
+        db.competitionConfigsByCompetitionAthleteId.put(1L, new DBService.CompetitionAthleteConfig(101L, 20.0, BootcampConstants.START_TIMESTAMP, null, "Australia/Sydney"));
+        db.competitionConfigsByCompetitionAthleteId.put(2L, new DBService.CompetitionAthleteConfig(102L, 12.0, later, null, "Australia/Sydney"));
+        db.competitionConfigsByCompetitionAthleteId.put(3L, new DBService.CompetitionAthleteConfig(103L, 12.0, BootcampConstants.START_TIMESTAMP, later - 1, "Australia/Sydney"));
+        FakeStravaService strava = new FakeStravaService(List.of(
+                runActivity(3001L, 5.0, BootcampConstants.START_TIMESTAMP + 1000L),
+                runActivity(3002L, 7.0, later + 1000L)));
+        PersistentActivityProcessService service = new TestPersistentActivityProcessService(db, strava, 3);
+
+        service.prepareAthleteSummary(athlete);
+
+        assertEquals(1, strava.fetchCalls, "three competitions, one Strava fetch");
+        assertEquals(3, db.replacedCompetitionStates.size());
+        // each competition still counts only its own period
+        assertEquals(12.0, db.replacedCompetitionStates.get(0).summaryRow().distanceToDate(), 0.0001);  // both runs
+        assertEquals(7.0, db.replacedCompetitionStates.get(1).summaryRow().distanceToDate(), 0.0001);   // starts later: second run only
+        assertEquals(5.0, db.replacedCompetitionStates.get(2).summaryRow().distanceToDate(), 0.0001);   // ends before the second run
+    }
+
+    @Test
     void rebuildForSingleWeekCompetitionPersistsCurrentWeekWhenNoActivitiesExist() throws Exception {
         BootcampAthlete athlete = createAthlete("athlete-empty", "New", "Starter", 20.0);
         FakeDBService db = new FakeDBService(List.of(athlete));
@@ -556,6 +582,7 @@ class PersistentActivityProcessServiceTest {
 
     private static final class FakeStravaService extends StravaService {
         private final List<StravaActivityResponse> activities;
+        private int fetchCalls;
 
         private FakeStravaService(List<StravaActivityResponse> activities) {
             this.activities = activities;
@@ -568,11 +595,13 @@ class PersistentActivityProcessServiceTest {
 
         @Override
         public List<StravaActivityResponse> getAthleteActivitiesForPeriod(long after, String accessToken) {
+            fetchCalls++;
             return activities;
         }
 
         @Override
         public List<StravaActivityResponse> getAthleteActivitiesForPeriod(long after, Long before, String accessToken) {
+            fetchCalls++;
             return activities;
         }
     }

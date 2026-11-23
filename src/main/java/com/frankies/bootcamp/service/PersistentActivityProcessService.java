@@ -136,9 +136,34 @@ public class PersistentActivityProcessService {
             return;
         }
         LOG.info("Busy with athlete: " + refreshedAthlete.getFirstname() + " " + refreshedAthlete.getLastname());
+        // One Strava fetch serves every competition this athlete is in; each rebuild keeps only its own dates and sports.
+        List<StravaActivityResponse> sharedActivities = fetchActivitiesOnceForAll(refreshedAthlete, competitionAthleteIds);
         for (Long competitionAthleteId : competitionAthleteIds) {
-            rebuildAthleteStateForCompetition(refreshedAthlete, competitionAthleteId);
+            rebuildAthleteStateForCompetition(refreshedAthlete, competitionAthleteId, sharedActivities);
         }
+    }
+
+    /**
+     * Fetches the athlete's activities once, from the earliest start of their competitions to the latest end (open-ended if any
+     * has no end). Returns null when there is only one competition, so that case behaves exactly as before.
+     */
+    protected List<StravaActivityResponse> fetchActivitiesOnceForAll(BootcampAthlete athlete, List<Long> competitionAthleteIds)
+            throws SQLException, IOException {
+        if (competitionAthleteIds.size() < 2) {
+            return null;
+        }
+        long earliestStart = Long.MAX_VALUE;
+        Long latestEnd = Long.MIN_VALUE;
+        for (Long competitionAthleteId : competitionAthleteIds) {
+            DBService.CompetitionAthleteConfig config = getCompetitionAthleteConfig(competitionAthleteId);
+            earliestStart = Math.min(earliestStart, config.startTimestamp());
+            if (config.endTimestamp() == null || latestEnd == null) {
+                latestEnd = null;
+            } else {
+                latestEnd = Math.max(latestEnd, config.endTimestamp());
+            }
+        }
+        return stravaService.getAthleteActivitiesForPeriod(earliestStart, latestEnd, athlete.getAccessToken());
     }
 
     protected List<Long> listCurrentCompetitionAthleteIds(String athleteId) throws SQLException {
@@ -147,6 +172,13 @@ public class PersistentActivityProcessService {
 
     protected PerformanceResponse rebuildAthleteStateForCompetition(BootcampAthlete athlete,
                                                                     long competitionAthleteId) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
+        return rebuildAthleteStateForCompetition(athlete, competitionAthleteId, null);
+    }
+
+    /** @param prefetchedActivities activities already fetched for this athlete (a superset of this competition's period), or null to fetch them here */
+    protected PerformanceResponse rebuildAthleteStateForCompetition(BootcampAthlete athlete,
+                                                                    long competitionAthleteId,
+                                                                    List<StravaActivityResponse> prefetchedActivities) throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
         BootcampAthlete refreshedAthlete = athlete.getAccessToken() == null || athlete.getAccessToken().isBlank()
                 ? athlete
                 : stravaService.refreshToken(athlete);
@@ -155,7 +187,9 @@ public class PersistentActivityProcessService {
         Long endTimestamp = competitionConfig.endTimestamp();
         double startingGoal = competitionConfig.startingGoal();
         Set<Integer> sickWeeks = getCompetitionSickWeeks(competitionAthleteId);
-        List<StravaActivityResponse> activities = stravaService.getAthleteActivitiesForPeriod(startTimestamp, endTimestamp, refreshedAthlete.getAccessToken());
+        List<StravaActivityResponse> activities = prefetchedActivities != null
+                ? prefetchedActivities
+                : stravaService.getAthleteActivitiesForPeriod(startTimestamp, endTimestamp, refreshedAthlete.getAccessToken());
         activities = activities.stream()
                 .sorted(Comparator.comparing(activity -> Instant.parse(activity.getStart_date())))
                 .toList();
