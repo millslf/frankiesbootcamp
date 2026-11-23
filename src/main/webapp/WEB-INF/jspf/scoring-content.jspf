@@ -48,31 +48,39 @@
             </ul>
             <p>Goals are rounded to the nearest <strong>0.5 km</strong>.</p>
 
-            <h2 class="h5 mt-4">Relative Distance Conversion</h2>
-            <p>Different activities are scaled to normalize effort. Here&rsquo;s how each activity counts toward your
-                goal:</p>
-
+            <h2 class="h5 mt-4">How each sport counts</h2>
+            <p>Different activities are scaled so that effort is comparable. The yardstick is simple:
+                <strong>1 km of running = 1 point</strong> towards your weekly distance goal. That is roughly the energy of one
+                &ldquo;MET-hour&rdquo;, the standard scientific measure of effort, and every other sport is set to be roughly
+                comparable to it.</p>
             <ul>
-                <li>&#x1F3C3; Run: 1 km per km</li>
-                <li>&#x1F3DE;&#xFE0F; Trail run: 1.2 km per km</li>
-                <li>&#x1F6B4; Gravel ride: 0.4 km per km</li>
-                <li>&#x1F6B5; Mountain bike ride: 0.5 km per km</li>
-                <li>&#x1F6B4; Road ride: 0.33 km per km</li>
-                <li>&#x1F6B5;&#x200D;&#x2640;&#xFE0F; E-MTB ride: 0.4 km per km</li>
-                <li>&#x1F6B2; E-Bike ride: 0.33 km per km</li>
-                <li>&#x1F3CC;&#xFE0F; Golf: 0.75 km per km</li>
-                <li>&#x1F6B6; Walk: 0.75 km per km</li>
-                <li>&#x1F97E; Hike: 0.85 km per km</li>
-                <li>&#x1F3CB;&#xFE0F; Weight training: 5 km per hour</li>
-                <li>&#x1F4AA; Workout: 5 km per hour</li>
-                <li>&#x1F3C4; Surfing: 7.5 km per hour</li>
-                <li>&#x26BD; Hockey/Soccer: 1.5 km per km</li>
-                <li>&#x1F6A3; Virtual Row: 1.0 km per km</li>
-                <li>&#x1F6F6; Kayak: 1.5 km per km</li>
-                <li>&#x1F3CA; Swim: 5 km per km</li>
-                <li>&#x1F3C4; Stand up paddling: 7.5 km per hour</li>
-                <li>&#x1F5A5;&#xFE0F; Virtual Ride: 0.33 km per km</li>
+                <li>Sports measured by <strong>distance</strong> earn points <em>per km</em> (for example a road ride earns 0.33 points per km because a km on a bike is less effort than a km running).</li>
+                <li>Sports where distance means little (gym, racket sports, yoga, team sports) earn points <em>per hour</em> of moving time.</li>
             </ul>
+            <p class="text-muted small">A competition can choose to count only some of these sports. Anything Strava records that is not listed below is not counted yet.</p>
+
+            <% for (java.util.Map.Entry<com.frankies.bootcamp.sport.SportRates.Category, java.util.List<com.frankies.bootcamp.sport.SportRates.Rate>> sportCategory
+                    : com.frankies.bootcamp.sport.SportRates.byCategory().entrySet()) { %>
+            <% if (!sportCategory.getValue().isEmpty()) { %>
+            <h3 class="h6 mt-4"><%= sportCategory.getKey().icon() %> <%= sportCategory.getKey().title() %></h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-2">
+                    <thead>
+                    <tr><th scope="col">Sport</th><th scope="col">Counts as</th><th scope="col" class="text-end">Example</th></tr>
+                    </thead>
+                    <tbody>
+                    <% for (com.frankies.bootcamp.sport.SportRates.Rate sportRate : sportCategory.getValue()) { %>
+                    <tr>
+                        <td><%= sportRate.name() %><% if (!sportRate.note().isEmpty()) { %> <span class="text-muted small">(<%= sportRate.note() %>)</span><% } %></td>
+                        <td><strong><%= sportRate.valueText() %></strong> <%= sportRate.perKm() ? "points per km" : "points per hour" %></td>
+                        <td class="text-end text-muted"><%= sportRate.example() %></td>
+                    </tr>
+                    <% } %>
+                    </tbody>
+                </table>
+            </div>
+            <% } %>
+            <% } %>
         </div>
     </div>
 </div>
