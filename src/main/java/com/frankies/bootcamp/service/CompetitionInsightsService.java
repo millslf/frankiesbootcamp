@@ -42,13 +42,199 @@ public class CompetitionInsightsService {
                 .findFirst()
                 .orElse(profiles.isEmpty() ? null : profiles.get(0));
 
+        List<CompetitionInsights.RankTrend> rankTrends = rankTrends(safePerformances, insightWeek);
         return new CompetitionInsights(
                 weeklyLeaderboards(safePerformances, insightWeek),
-                rankTrends(safePerformances, insightWeek),
+                rankTrends,
                 sportStandings(safePerformances, insightWeek),
                 profiles,
-                selectedProfile
+                selectedProfile,
+                awards(safePerformances, insightWeek, rankTrends)
         );
+    }
+
+    /** A week counts as "target reached" at 100% of the weekly goal. */
+    static final double TARGET_REACHED = 1.0;
+    /** A week counts as "smashed" from 110% of goal, which is where the scoring progression bonus starts. */
+    static final double TARGET_SMASHED = 1.10;
+    private static final int MULTI_SPORT_WEEK = 3;
+
+    /** One athlete's value for an award: a number to rank by and the text to show for it. */
+    private record Score(double value, String display) {
+    }
+
+    private List<CompetitionInsights.Award> awards(List<PerformanceResponse> performances,
+                                                   int insightWeek,
+                                                   List<CompetitionInsights.RankTrend> rankTrends) {
+        if (performances.isEmpty() || insightWeek < 1) {
+            return List.of();
+        }
+        Map<PerformanceResponse, Map<Integer, WeeklyPerformance>> weeksByAthlete = new LinkedHashMap<>();
+        for (PerformanceResponse performance : performances) {
+            weeksByAthlete.put(performance, weeklyPerformancesThrough(performance, insightWeek));
+        }
+
+        List<CompetitionInsights.Award> awards = new ArrayList<>();
+        addCountAward(awards, "target-weeks", "bi-bullseye", "Target hitters",
+                "Most weeks at 100% of the weekly goal or better.", "week", weeksByAthlete,
+                weeks -> (int) weeks.values().stream().filter(week -> reachedTarget(week, TARGET_REACHED)).count());
+        addCountAward(awards, "smash-weeks", "bi-lightning-charge-fill", "Target smashers",
+                "Most weeks at 110% of the weekly goal or better.", "week", weeksByAthlete,
+                weeks -> (int) weeks.values().stream().filter(week -> reachedTarget(week, TARGET_SMASHED)).count());
+        addCountAward(awards, "target-streak", "bi-fire", "Hottest streak",
+                "Longest run of back-to-back weeks at 100% of goal or better.", "week", weeksByAthlete,
+                weeks -> longestStreak(weeks, insightWeek));
+        addBiggestSmash(awards, weeksByAthlete);
+        addBiggestClimb(awards, performances, rankTrends);
+        addCountAward(awards, "multi-sport", "bi-shuffle", "Jack of all trades",
+                "Most weeks with " + MULTI_SPORT_WEEK + " or more different sports.", "week", weeksByAthlete,
+                weeks -> (int) weeks.values().stream().filter(week -> week.getSports().size() >= MULTI_SPORT_WEEK).count());
+        addCountAward(awards, "sport-variety", "bi-palette-fill", "Most adventurous",
+                "Most different sports tried.", "sport", weeksByAthlete,
+                weeks -> (int) weeks.values().stream().flatMap(week -> week.getSports().keySet().stream()).distinct().count());
+        addCountAward(awards, "most-active-weeks", "bi-calendar-check-fill", "Most consistent",
+                "Most weeks active (sick weeks count as active).", "week", weeksByAthlete,
+                weeks -> (int) weeks.values().stream().filter(this::isActive).count());
+        return awards;
+    }
+
+    private void addCountAward(List<CompetitionInsights.Award> awards,
+                               String key,
+                               String icon,
+                               String title,
+                               String description,
+                               String unit,
+                               Map<PerformanceResponse, Map<Integer, WeeklyPerformance>> weeksByAthlete,
+                               java.util.function.ToIntFunction<Map<Integer, WeeklyPerformance>> counter) {
+        Map<PerformanceResponse, Score> scores = new LinkedHashMap<>();
+        for (Map.Entry<PerformanceResponse, Map<Integer, WeeklyPerformance>> entry : weeksByAthlete.entrySet()) {
+            int count = counter.applyAsInt(entry.getValue());
+            scores.put(entry.getKey(), new Score(count, count + " " + unit + (count == 1 ? "" : "s")));
+        }
+        addAward(awards, key, icon, title, description, unit, 0.0, scores);
+    }
+
+    private void addBiggestSmash(List<CompetitionInsights.Award> awards,
+                                 Map<PerformanceResponse, Map<Integer, WeeklyPerformance>> weeksByAthlete) {
+        Map<PerformanceResponse, Score> scores = new LinkedHashMap<>();
+        for (Map.Entry<PerformanceResponse, Map<Integer, WeeklyPerformance>> entry : weeksByAthlete.entrySet()) {
+            double best = 0.0;
+            int bestWeek = 0;
+            for (Map.Entry<Integer, WeeklyPerformance> weekEntry : entry.getValue().entrySet()) {
+                WeeklyPerformance week = weekEntry.getValue();
+                double percent = week.isSick() ? 0.0 : value(week.getTotalPercentOfGoal());
+                if (percent > best) {
+                    best = percent;
+                    bestWeek = weekEntry.getKey();
+                }
+            }
+            scores.put(entry.getKey(), new Score(best, best > 0 ? Math.round(best * 100) + "% in week " + bestWeek : ""));
+        }
+        // Only an award once somebody has actually smashed a target.
+        addAward(awards, "biggest-smash", "bi-rocket-takeoff-fill", "Biggest single-week smash",
+                "Highest percentage of a weekly goal in one week.", "", TARGET_SMASHED, scores);
+    }
+
+    private void addBiggestClimb(List<CompetitionInsights.Award> awards,
+                                 List<PerformanceResponse> performances,
+                                 List<CompetitionInsights.RankTrend> rankTrends) {
+        Map<String, Score> byAthleteId = new HashMap<>();
+        for (CompetitionInsights.RankTrend trend : rankTrends) {
+            List<CompetitionInsights.RankPosition> positions = trend.positions();
+            int best = 0;
+            int bestWeek = 0;
+            for (int i = 1; i < positions.size(); i++) {
+                int climb = positions.get(i - 1).rank() - positions.get(i).rank();
+                if (climb > best) {
+                    best = climb;
+                    bestWeek = positions.get(i).weekNumber();
+                }
+            }
+            byAthleteId.put(trend.athleteId(), new Score(best,
+                    best > 0 ? "+" + best + (best == 1 ? " place" : " places") + " in week " + bestWeek : ""));
+        }
+        Map<PerformanceResponse, Score> scores = new LinkedHashMap<>();
+        for (PerformanceResponse performance : performances) {
+            scores.put(performance, byAthleteId.getOrDefault(athleteId(performance), new Score(0, "")));
+        }
+        addAward(awards, "biggest-climb", "bi-graph-up-arrow", "Comeback kid",
+                "Biggest jump up the overall leaderboard in a single week.", "", 0.0, scores);
+    }
+
+    /**
+     * Builds one award from every athlete's score: the winners (ties allowed) and the full ranking.
+     * Nothing is added unless the best score is above {@code minimumToAward} and above zero.
+     */
+    private void addAward(List<CompetitionInsights.Award> awards,
+                          String key,
+                          String icon,
+                          String title,
+                          String description,
+                          String unit,
+                          double minimumToAward,
+                          Map<PerformanceResponse, Score> scores) {
+        double best = scores.values().stream().mapToDouble(Score::value).max().orElse(0.0);
+        if (best <= 0.0 || best < minimumToAward) {
+            return;
+        }
+        List<Map.Entry<PerformanceResponse, Score>> sorted = scores.entrySet().stream()
+                .sorted(Comparator.<Map.Entry<PerformanceResponse, Score>>comparingDouble(e -> e.getValue().value()).reversed()
+                        .thenComparing(e -> athleteName(e.getKey()), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<CompetitionInsights.AwardEntry> ranking = new ArrayList<>();
+        List<CompetitionInsights.AwardWinner> winners = new ArrayList<>();
+        String winningDisplay = "";
+        Double previous = null;
+        int previousRank = 0;
+        for (int i = 0; i < sorted.size(); i++) {
+            PerformanceResponse performance = sorted.get(i).getKey();
+            Score score = sorted.get(i).getValue();
+            int rank = previous != null && Double.compare(previous, score.value()) == 0 ? previousRank : i + 1;
+            ranking.add(new CompetitionInsights.AwardEntry(rank, athleteId(performance), athleteName(performance),
+                    score.value(), score.value() > 0 ? score.display() : "–"));
+            if (Double.compare(score.value(), best) == 0) {
+                winners.add(new CompetitionInsights.AwardWinner(athleteId(performance), athleteName(performance)));
+                if (winningDisplay.isEmpty()) {
+                    winningDisplay = score.display();
+                }
+            }
+            previous = score.value();
+            previousRank = rank;
+        }
+        awards.add(new CompetitionInsights.Award(key, icon, title, description, winningDisplay,
+                sortedWinners(winners), unit, ranking));
+    }
+
+    private boolean reachedTarget(WeeklyPerformance week, double threshold) {
+        return !week.isSick() && week.getWeekGoal() != null && week.getWeekGoal() > 0.0
+                && value(week.getTotalPercentOfGoal()) >= threshold;
+    }
+
+    private boolean isActive(WeeklyPerformance week) {
+        return value(week.getTotalDistance()) > 0.0 || value(week.getWeekScore()) > 0.0 || week.isSick();
+    }
+
+    private int longestStreak(Map<Integer, WeeklyPerformance> weeks, int insightWeek) {
+        int longest = 0;
+        int current = 0;
+        for (int weekNumber = 1; weekNumber <= insightWeek; weekNumber++) {
+            WeeklyPerformance week = weeks.get(weekNumber);
+            if (week != null && reachedTarget(week, TARGET_REACHED)) {
+                current++;
+                longest = Math.max(longest, current);
+            } else {
+                current = 0;
+            }
+        }
+        return longest;
+    }
+
+    private List<CompetitionInsights.AwardWinner> sortedWinners(List<CompetitionInsights.AwardWinner> winners) {
+        return winners.stream()
+                .distinct()
+                .sorted(Comparator.comparing(CompetitionInsights.AwardWinner::athleteName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     private List<CompetitionInsights.WeeklyLeaderboard> weeklyLeaderboards(List<PerformanceResponse> performances,

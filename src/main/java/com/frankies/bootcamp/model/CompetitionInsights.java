@@ -7,8 +7,40 @@ public record CompetitionInsights(
         List<RankTrend> rankTrends,
         List<SportStanding> sportStandings,
         List<AthleteProfileSummary> athleteProfiles,
-        AthleteProfileSummary selectedAthleteProfile
+        AthleteProfileSummary selectedAthleteProfile,
+        List<Award> awards
 ) {
+    /**
+     * A fun "hall of fame" stat. Winners can be tied. Values are counts or percentages, never km.
+     */
+    public record Award(
+            String key,
+            String icon,
+            String title,
+            String description,
+            String valueDisplay,
+            List<AwardWinner> winners,
+            String unit,
+            List<AwardEntry> ranking
+    ) {
+    }
+
+    /** One athlete in an award's full ranking. sortValue is a count or percentage, never km. */
+    public record AwardEntry(
+            int rank,
+            String athleteId,
+            String athleteName,
+            double sortValue,
+            String displayValue
+    ) {
+    }
+
+    public record AwardWinner(
+            String athleteId,
+            String athleteName
+    ) {
+    }
+
     public record WeeklyLeaderboard(
             int weekNumber,
             List<RankedAthleteMetric> entries
