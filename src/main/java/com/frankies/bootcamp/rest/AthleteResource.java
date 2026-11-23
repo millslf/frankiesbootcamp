@@ -53,8 +53,7 @@ public class AthleteResource {
                 return String.valueOf(HttpServletResponse.SC_UNAUTHORIZED);
             }
             BootcampAthlete loggedInAthlete = db.findAthleteByEmail(currentUser.getEmail());
-            if (loggedInAthlete == null ||
-                    !loggedInAthlete.getEmail().equals("millslf@gmail.com")) {
+            if (loggedInAthlete == null || !competitionAccessService.isGlobalAdmin(currentUser)) {
                 return String.valueOf(HttpServletResponse.SC_UNAUTHORIZED);
             }
             if(forceRecalc != null && forceRecalc) {
@@ -77,7 +76,7 @@ public class AthleteResource {
                 return String.valueOf(HttpServletResponse.SC_UNAUTHORIZED);
             }
             BootcampAthlete loggedInAthlete = db.findAthleteByEmail(currentUser.getEmail());
-            if (loggedInAthlete == null || !competitionAccessService.canAccessCompetitionSetup(currentUser)) {
+            if (loggedInAthlete == null || !competitionAccessService.isGlobalAdmin(currentUser)) {
                 return String.valueOf(HttpServletResponse.SC_UNAUTHORIZED);
             }
             return queueFullRefresh(currentUser);

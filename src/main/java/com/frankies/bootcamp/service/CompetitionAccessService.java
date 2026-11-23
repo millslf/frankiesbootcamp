@@ -57,4 +57,37 @@ public class CompetitionAccessService {
         }
         return allowed.contains(normalized);
     }
+    /** Top-level admins (BOOTCAMP_ADMIN_EMAILS, comma separated; unset means the owner below). */
+    static final String ADMIN_PROPERTY = "BOOTCAMP_ADMIN_EMAILS";
+
+    private static final Set<String> DEFAULT_GLOBAL_ADMINS = Set.of("millslf@gmail.com");
+
+    /**
+     * Whether this user is a top-level admin: the only people who may run maintenance such as a full refresh of every
+     * competition from Strava (about 125 Strava calls). It is deliberately separate from {@link #canAccessCompetitionSetup},
+     * so opening competition creation to everyone (BOOTCAMP_COMPETITION_CREATORS=*) never opens these up. A * here is ignored.
+     */
+    public boolean isGlobalAdmin(AuthenticatedUser user) {
+        if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
+            return false;
+        }
+        return isGlobalAdmin(user.getEmail(), System.getProperty(ADMIN_PROPERTY));
+    }
+
+    static boolean isGlobalAdmin(String email, String configured) {
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+        String normalized = email.trim().toLowerCase(Locale.ROOT);
+        if (configured == null || configured.isBlank()) {
+            return DEFAULT_GLOBAL_ADMINS.contains(normalized);
+        }
+        for (String item : configured.split(",")) {
+            String trimmed = item.trim().toLowerCase(Locale.ROOT);
+            if (!trimmed.isEmpty() && !trimmed.equals("*") && trimmed.equals(normalized)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }
