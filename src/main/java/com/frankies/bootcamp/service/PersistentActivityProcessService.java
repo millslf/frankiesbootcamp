@@ -174,6 +174,7 @@ public class PersistentActivityProcessService {
         long weekEnding = startTimestamp + BootcampConstants.WEEK_IN_SECONDS;
         WeeklyPerformance weeklyPerformance = new WeeklyPerformance("Week" + week, weekEnding, startingGoal, -1.0);
 
+        Map<String, Integer> notScored = new LinkedHashMap<>();
         for (StravaActivityResponse activity : activities) {
             long activityTimestamp = Instant.parse(activity.getStart_date()).getEpochSecond();
             if (activityTimestamp < startTimestamp || (endTimestamp != null && activityTimestamp > endTimestamp)) {
@@ -194,6 +195,7 @@ public class PersistentActivityProcessService {
 
             BaseSport sport = SportFactory.getSport(activity);
             if (sport == null) {
+                notScored.merge(activity.getType() + "/" + activity.getSport_type(), 1, Integer::sum);
                 continue;
             }
 
@@ -209,6 +211,9 @@ public class PersistentActivityProcessService {
             summarySportBuilders.computeIfAbsent(sport.getSportType(), key -> new PersistentSummarySportRowBuilder(key)).add(sport);
         }
 
+        if (!notScored.isEmpty()) {
+            LOG.infof("Not scored (sport unknown to the app) for athlete %s: %s", refreshedAthlete.getId(), notScored);
+        }
         int loopCount = 0;
         if (performance.getWeeklyPerformances() == null) {
             weeklyPerformance.setAverageWeeklyScore(scoreToDate, week - 1);

@@ -43,7 +43,7 @@ class SportFactoryTest {
 
     @Test
     void returnsNullForUnsupportedSport() {
-        BaseSport sport = SportFactory.getSport(activity("Badminton", "Badminton", 1000.0, null));
+        BaseSport sport = SportFactory.getSport(activity("Quidditch", "Quidditch", 1000.0, null));
 
         assertNull(sport);
     }

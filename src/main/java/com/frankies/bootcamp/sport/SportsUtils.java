@@ -42,6 +42,7 @@ public class SportsUtils {
                 sportTypes.add(sport.getSportType());
             }
         }
+        sportTypes.addAll(SportCatalog.labels());
         return sportTypes;
     }
 
@@ -56,6 +57,8 @@ public class SportsUtils {
 
     public static String getSuggestedSport(Set<String> triedSports) {
         Set<String> allSports = getAllSportTypes();
+        // Never joke about someone trying wheelchair, handcycle or physiotherapy.
+        allSports.removeIf(label -> !SportCatalog.isSuggestible(label));
         if (allSports == null || allSports.isEmpty()) return "";
 
         // Build a normalized map so comparisons ignore case/spacing/punctuation

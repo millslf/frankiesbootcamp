@@ -32,6 +32,7 @@ public abstract class SportFactory {
         else if(type.equalsIgnoreCase(StravaStrings.Type.VIRTUAL_RIDE)) return new VirtualRide(activity);
         else if(type.equalsIgnoreCase(StravaStrings.Type.EBIKE_RIDE) && sport.equalsIgnoreCase(StravaStrings.SportType.E_MOUNTAIN_BIKE_RIDE)) return new EMountainBikeRide(activity);
         else if(type.equalsIgnoreCase(StravaStrings.Type.EBIKE_RIDE) && sport.equalsIgnoreCase(StravaStrings.SportType.EBIKE_RIDE)) return new EBikeRideRoad(activity);
-        return null;
+        // Everything else Strava can record is looked up in the catalogue (null if it is not there either).
+        return SportCatalog.create(activity);
     }
 }
