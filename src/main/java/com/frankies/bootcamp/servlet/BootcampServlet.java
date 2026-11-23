@@ -89,6 +89,16 @@ public class BootcampServlet extends HttpServlet {
                 return;
             }
 
+            // People with an invitation but no competition yet must be able to open and answer it, otherwise the
+            // "View invitations" button just shows the onboarding page again. (Strava must still be linked: that gate is above.)
+            if (isInvitationPath(req.getContextPath(), req.getRequestURI())) {
+                req.setAttribute("athlete", athlete);
+                req.setAttribute("athleteName", session.getAttribute("athleteName"));
+                req.setAttribute("athleteEmail", session.getAttribute("athleteEmail"));
+                super.service(req, resp);
+                return;
+            }
+
             if (onboardingStatus.getState() == OnboardingState.COMPETITION_PENDING) {
                 log.debug("Competition onboarding required: " + authenticatedUser.getEmail());
                 req.getRequestDispatcher("/app/competition-onboarding.jsp").forward(req, resp);
@@ -100,6 +110,11 @@ public class BootcampServlet extends HttpServlet {
                 Long selectedCompetitionId = authSessionService.getSelectedCompetitionId(req);
                 req.setAttribute("selectedCompetitionId", selectedCompetitionId);
                 if (selectedCompetitionId != null) {
+                    // Without these the History, Summary and Insights tabs answer "A linked athlete is required" for someone
+                    // whose only competitions are past or upcoming.
+                    req.setAttribute("athlete", athlete);
+                    req.setAttribute("athleteName", session.getAttribute("athleteName"));
+                    req.setAttribute("athleteEmail", session.getAttribute("athleteEmail"));
                     super.service(req, resp);
                     return;
                 }
@@ -244,7 +259,11 @@ public class BootcampServlet extends HttpServlet {
     }
 
     private boolean isInvitationPath(HttpServletRequest req) {
-        String path = req.getRequestURI().substring(req.getContextPath().length());
+        return isInvitationPath(req.getContextPath(), req.getRequestURI());
+    }
+
+    static boolean isInvitationPath(String contextPath, String requestUri) {
+        String path = requestUri.substring(contextPath.length());
         return "/app/invitations".equals(path) || "/app/invitations/respond".equals(path) || "/app/competition-invitations".equals(path);
     }
 

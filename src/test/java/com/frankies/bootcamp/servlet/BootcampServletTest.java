@@ -54,6 +54,15 @@ class BootcampServletTest {
     }
 
     @Test
+    void invitationPagesAreReachableBeforeYouBelongToAnyCompetition() {
+        assertEquals(true, BootcampServlet.isInvitationPath("/bootcamp", "/bootcamp/app/invitations"));
+        assertEquals(true, BootcampServlet.isInvitationPath("/bootcamp", "/bootcamp/app/invitations/respond"));
+        assertEquals(true, BootcampServlet.isInvitationPath("", "/app/competition-invitations"));
+        assertEquals(false, BootcampServlet.isInvitationPath("/bootcamp", "/bootcamp/app"));
+        assertEquals(false, BootcampServlet.isInvitationPath("", "/app/invitations-other"));
+    }
+
+    @Test
     void competitionManagementPathBypassesOnboardingGate() {
         assertEquals(true, BootcampServlet.isCompetitionManagementPath("/bootcamp", "/bootcamp/app/competitions"));
         assertEquals(false, BootcampServlet.isCompetitionManagementPath("/bootcamp", "/bootcamp/app"));
