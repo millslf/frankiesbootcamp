@@ -168,7 +168,7 @@
         </div>
     </div>
 </div>
-<script>
+<script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>">
     (function () {
         const createForm = document.querySelector('[data-competition-create-form]');
         const createButton = document.querySelector('[data-competition-create-button]');

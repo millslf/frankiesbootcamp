@@ -338,7 +338,7 @@ public class AthleteHistoryServlet extends BootcampServlet {
         }
         out.println("</div>");
 
-        out.println("<script>");
+        out.println("<script nonce=\"" + com.frankies.bootcamp.filter.CspFilter.currentNonce() + "\">");
         out.println("(function () {");
         out.println("const cards = Array.from(document.querySelectorAll('[data-history-week-index]'));");
         out.println("const navButtons = Array.from(document.querySelectorAll('[data-history-nav]'));");

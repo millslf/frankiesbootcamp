@@ -253,7 +253,7 @@
                                     </div>
                                     <div class="text-muted small">Status: <%= escapeHtml(invitation.getStatus()) %></div>
                                 </div>
-                                <form method="post" action="<%=pageContextPath%>/app/competition-invitations" onsubmit="return confirm('Remove this pending invitation?');">
+                                <form method="post" action="<%=pageContextPath%>/app/competition-invitations" data-confirm="Remove this pending invitation?">
                                     <input type="hidden" name="action" value="revokeInvite">
                                     <input type="hidden" name="competitionId" value="<%= view.getCompetitionId() %>">
                                     <input type="hidden" name="invitationId" value="<%= invitation.getId() %>">
@@ -289,7 +289,7 @@
         </div>
     </div>
 </div>
-<script>
+<script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>">
     (function () {
         function initRewriteInviteMessage() {
         const messageField = document.getElementById('message');

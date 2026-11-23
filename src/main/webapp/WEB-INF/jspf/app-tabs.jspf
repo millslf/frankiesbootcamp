@@ -80,11 +80,11 @@
 
 <div id="appBottomTabs" class="d-flex flex-row flex-nowrap">
     <% if (tabsOnDashboardHome) { %>
-    <button type="button" class="tab-button <%= "history".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab1Content" data-audit-tab="history" onclick="return bootcampAppTabs.handleClick(event, 'Tab1Content', 'history')"><i class="bi bi-hourglass-bottom header-icon"></i><span>History</span></button>
-    <button type="button" class="tab-button <%= "leaderboard".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab2Content" data-audit-tab="leaderboard" onclick="return bootcampAppTabs.handleClick(event, 'Tab2Content', 'leaderboard')"><i class="bi bi-bar-chart-line-fill header-icon"></i><span>Board</span></button>
-    <button type="button" class="tab-button <%= "honour-roll".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab3Content" data-audit-tab="honour-roll" onclick="return bootcampAppTabs.handleClick(event, 'Tab3Content', 'honour-roll')"><i class="bi bi-trophy-fill header-icon"></i><span>Roll</span></button>
-    <button type="button" class="tab-button <%= "insights".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab4Content" data-audit-tab="insights" onclick="return bootcampAppTabs.handleClick(event, 'Tab4Content', 'insights')"><i class="bi bi-lightbulb-fill header-icon"></i><span>Insights</span></button>
-    <button type="button" class="tab-button <%= "help".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab5Content" data-audit-tab="help" onclick="return bootcampAppTabs.handleClick(event, 'Tab5Content', 'help')"><i class="bi bi-info-circle header-icon"></i><span>Help</span></button>
+    <button type="button" class="tab-button <%= "history".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab1Content" data-audit-tab="history"><i class="bi bi-hourglass-bottom header-icon"></i><span>History</span></button>
+    <button type="button" class="tab-button <%= "leaderboard".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab2Content" data-audit-tab="leaderboard"><i class="bi bi-bar-chart-line-fill header-icon"></i><span>Board</span></button>
+    <button type="button" class="tab-button <%= "honour-roll".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab3Content" data-audit-tab="honour-roll"><i class="bi bi-trophy-fill header-icon"></i><span>Roll</span></button>
+    <button type="button" class="tab-button <%= "insights".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab4Content" data-audit-tab="insights"><i class="bi bi-lightbulb-fill header-icon"></i><span>Insights</span></button>
+    <button type="button" class="tab-button <%= "help".equals(tabsActiveTab) ? "active" : "" %>" data-tab-content="Tab5Content" data-audit-tab="help"><i class="bi bi-info-circle header-icon"></i><span>Help</span></button>
     <% } else { %>
     <a class="tab-button app-tab-link <%= "history".equals(tabsActiveTab) ? "active" : "" %>" data-audit-tab="history" data-no-loading-overlay="true" href="<%=tabsContextPath%>/app/?tab=history"><i class="bi bi-hourglass-bottom header-icon"></i><span>History</span></a>
     <a class="tab-button app-tab-link <%= "leaderboard".equals(tabsActiveTab) ? "active" : "" %>" data-audit-tab="leaderboard" data-no-loading-overlay="true" href="<%=tabsContextPath%>/app/?tab=leaderboard"><i class="bi bi-bar-chart-line-fill header-icon"></i><span>Board</span></a>
@@ -94,7 +94,7 @@
     <% } %>
 </div>
 
-<script>
+<script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>">
     (function () {
         const ctx = '<%= tabsContextPath %>';
         const onDashboardHome = <%= tabsOnDashboardHome ? "true" : "false" %>;
@@ -143,6 +143,11 @@
         }
 
         function initializeDashboardTabs() {
+            Array.prototype.forEach.call(document.querySelectorAll('button.tab-button[data-tab-content]'), function (button) {
+                button.addEventListener('click', function (event) {
+                    return window.bootcampAppTabs.handleClick(event, button.getAttribute('data-tab-content'), button.getAttribute('data-audit-tab'));
+                });
+            });
             if (!onDashboardHome) {
             return;
             }

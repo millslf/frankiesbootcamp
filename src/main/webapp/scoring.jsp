@@ -17,6 +17,6 @@
     <%@ include file="/WEB-INF/jspf/scoring-content.jspf" %>
     <%@ include file="/WEB-INF/jspf/footer.jspf" %>
     <!-- Load Bootstrap bundle ONCE per page, at the bottom -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

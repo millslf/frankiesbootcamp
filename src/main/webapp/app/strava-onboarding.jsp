@@ -36,7 +36,7 @@
                     </div>
 
                     <div class="d-grid gap-2 d-sm-flex justify-content-sm-center mt-4">
-                                        <button class="btn btn-primary btn-lg" onclick="linkStravaPopup()">
+                                        <button class="btn btn-primary btn-lg" data-link-strava="true">
                             <i class="bi bi-link-45deg me-2"></i>Link Strava
                         </button>
                         <a class="btn btn-outline-secondary btn-lg" href="<%=pageContextPath%>/">Back to home</a>
@@ -47,7 +47,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>">
     function linkStravaPopup() {
         const callback = '<%= request.getAttribute("stravaCallback") %>';
         const clientId = '<%= request.getAttribute("stravaClientId") %>';

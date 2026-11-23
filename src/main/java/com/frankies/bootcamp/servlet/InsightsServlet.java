@@ -183,7 +183,7 @@ public class InsightsServlet extends BootcampServlet {
     }
 
     private static final String RANK_TREND_SCRIPT = """
-<script>
+<script nonce="__NONCE__">
 (function () {
     var data = __DATA__;
     var host = document.getElementById('rankTrendChart');
@@ -525,7 +525,7 @@ public class InsightsServlet extends BootcampServlet {
         json.append("]}");
 
         out.println("<div class='rank-trend-card border rounded p-2 bg-white' id='rankTrendChart' style='min-height:200px;'></div>");
-        out.println(RANK_TREND_SCRIPT.replace("__DATA__", json));
+        out.println(RANK_TREND_SCRIPT.replace("__NONCE__", com.frankies.bootcamp.filter.CspFilter.currentNonce()).replace("__DATA__", json));
         out.println("</section>");
     }
 
@@ -606,7 +606,7 @@ public class InsightsServlet extends BootcampServlet {
         out.println("</div>");
         out.println("</div></section>");
 
-        out.println("<script>");
+        out.println("<script nonce=\"" + com.frankies.bootcamp.filter.CspFilter.currentNonce() + "\">");
         out.println("(function () {");
         out.println("const weeks = [");
         for (int i = 0; i < visibleLeaderboards.size(); i++) {

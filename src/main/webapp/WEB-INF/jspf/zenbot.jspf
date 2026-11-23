@@ -33,7 +33,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>">
     (function () {
         const backdrop = document.getElementById('zenbotBackdrop');
         const toggle = document.getElementById('zenbotToggle');

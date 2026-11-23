@@ -41,3 +41,6 @@ src/main/resources/credentials.json
 .DS_Store
 # deploy settings (key path, host)
 scripts/deploy.local.env
+
+# browser checks
+e2e/browser/node_modules/

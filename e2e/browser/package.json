@@ -1,0 +1,4 @@
+{ "name": "bootcamp-browser-checks", "private": true, "version": "1.0.0",
+  "description": "Real-browser checks (Playwright) that the pages work under an enforced Content Security Policy",
+  "scripts": { "test": "node csp-browser-check.js" },
+  "devDependencies": { "playwright": "1.49.1" } }

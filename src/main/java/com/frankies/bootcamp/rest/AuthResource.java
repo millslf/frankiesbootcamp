@@ -114,7 +114,7 @@ public class AuthResource {
         if ("popup".equals(state)) {
             String html = """
                     <!doctype html><meta charset="utf-8"><title>Linked</title>
-                    <script>
+                    <script nonce="__NONCE__">
                       try {
                         // Tell the opener we're done (same origin!)
                         window.opener && window.opener.postMessage('strava-linked','__ORIGIN__');
@@ -125,7 +125,7 @@ public class AuthResource {
                     </script>
                     Linked. You can close this window.
                     """;
-            html = html.replace("__ORIGIN__", com.frankies.bootcamp.service.StravaEndpoints.appOrigin(request));
+            html = html.replace("__NONCE__", com.frankies.bootcamp.filter.CspFilter.nonce(request)).replace("__ORIGIN__", com.frankies.bootcamp.service.StravaEndpoints.appOrigin(request));
             return Response.ok(html).type(MediaType.TEXT_HTML).build();
         }
         return Response.seeOther(URI.create(target)).build();

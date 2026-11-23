@@ -85,10 +85,10 @@
                                 <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-loading-submit="true" data-loading-message="Ending competition...">
                                     <input type="hidden" name="action" value="end">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
-                                    <button type="submit" class="btn btn-sm btn-outline-dark" onclick="return confirm('End <%= com.frankies.bootcamp.util.HtmlText.jsInAttribute(competition.getName()) %>?');">End competition</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-dark" data-confirm="End <%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %>?">End competition</button>
                                 </form>
                                 <% } %>
-                                <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" onsubmit="return confirm('Leave <%= com.frankies.bootcamp.util.HtmlText.jsInAttribute(competition.getName()) %>?');" data-loading-submit="true" data-loading-message="Leaving competition...">
+                                <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-confirm="Leave <%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %>?" data-loading-submit="true" data-loading-message="Leaving competition...">
                                     <input type="hidden" name="action" value="leave">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Leave</button>
@@ -121,7 +121,7 @@
                                 <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-loading-submit="true" data-loading-message="Ending competition...">
                                     <input type="hidden" name="action" value="end">
                                     <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
-                                    <button type="submit" class="btn btn-sm btn-outline-dark" onclick="return confirm('End <%= com.frankies.bootcamp.util.HtmlText.jsInAttribute(competition.getName()) %>?');">End competition</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-dark" data-confirm="End <%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %>?">End competition</button>
                                 </form>
                                 <% } %>
                             </div>
@@ -203,7 +203,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>">
     (function () {
         var leaveErrorMessage = <%= leaveErrorMessage == null ? "null" : ("'" + leaveErrorMessage.replace("\\", "\\\\").replace("'", "\\'") + "'") %>;
         if (!leaveErrorMessage) {

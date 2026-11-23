@@ -230,7 +230,7 @@
                             <i class="bi bi-shield-lock me-1"></i> Privacy Policy
                         </a>
 
-                        <button id="linkStravaBtn" class="btn btn-outline-primary d-none" onclick="linkStravaPopup()">
+                        <button id="linkStravaBtn" class="btn btn-outline-primary d-none" data-link-strava="true">
                             <i class="bi bi-link-45deg me-1"></i> Link Strava
                         </button>
                     </div>
@@ -317,7 +317,7 @@
     }
 </style>
 
-<script>
+<script nonce="<%= com.frankies.bootcamp.filter.CspFilter.nonce(request) %>">
     (function () {
         const ctx = '<%=ctx%>';
         const inApp = <%= inApp ? "true" : "false" %>;

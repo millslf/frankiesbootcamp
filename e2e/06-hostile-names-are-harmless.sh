@@ -28,11 +28,12 @@ done
 
 echo "  -- the End / Leave confirm dialogs cannot be broken out of"
 c=$(code -b $A -c $A "$B/app/competitions")
-CONFIRM=$(grep -o "confirm('End [^;]*;" $T/out.html | grep "pwned" | head -1)
+CONFIRM=$(grep -o 'data-confirm="End [^"]*"' $T/out.html | grep "pwned" | head -1)
 echo "  rendered: $(echo "$CONFIRM" | cut -c1-110)"
-if echo "$CONFIRM" | grep -q "<b id=pwned>"; then bad "raw markup inside the confirm() text"
-elif echo "$CONFIRM" | grep -q 'u003cb id=pwned' && echo "$CONFIRM" | grep -q "Fran.&#39;"; then ok "the hostile name is escaped for JavaScript and then HTML inside confirm()"
-else bad "unexpected confirm() text: $CONFIRM"; fi
+if echo "$CONFIRM" | grep -q "<b id=pwned>"; then bad "raw markup inside the confirm text"
+elif echo "$CONFIRM" | grep -q '&lt;b id=pwned&gt;' && echo "$CONFIRM" | grep -q "Fran&#39;s"; then ok "the hostile name is HTML-escaped inside data-confirm"
+else bad "unexpected confirm text: $CONFIRM"; fi
+grep -q 'onclick=\|onsubmit=' $T/out.html && bad "an inline onclick/onsubmit handler is still on the page" || ok "no inline event handlers on the page"
 
 sql "UPDATE competitions SET name='Test Comp One' WHERE id=$COMP"
 finish

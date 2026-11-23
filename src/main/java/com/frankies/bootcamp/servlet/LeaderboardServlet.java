@@ -123,7 +123,7 @@ public class LeaderboardServlet extends BootcampServlet {
         out.println("</div>");
         }
 
-        out.println("<script>");
+        out.println("<script nonce=\"" + com.frankies.bootcamp.filter.CspFilter.currentNonce() + "\">");
         out.println("const buttons = document.querySelectorAll('.accordion-button');");
         out.println("const contents = {");
         out.println("  btnScore: document.getElementById('scoreContent'),");
