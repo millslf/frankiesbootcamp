@@ -212,17 +212,24 @@ public class StravaService {
                     .addHeader("Authorization", "Bearer " + bearer)
                     .build();
             List<StravaActivityResponse> outputList = List.of();
+            // A page that fails (rate limit, timeout, bad token, bad JSON) must NOT look like "no more activities": the caller would
+            // then rebuild the athlete from a partial list and their totals would shrink. So it fails the whole fetch instead.
             try (Response response = client.newCall(request).execute()) {
                 Type listOfMyClassObject = new TypeToken<ArrayList<StravaActivityResponse>>() {
                 }.getType();
-                if(response.isSuccessful()){
-                    outputList = new Gson().fromJson(response.body().string(), listOfMyClassObject);
-                    log.info("Page number: {}", page);
-                }else{
-                    log.error("StravaService, Something went wrong retrieving strava data. \nBody:{}\nResponse: {}", response.body().string(), response);
+                if (!response.isSuccessful()) {
+                    String body = response.body() == null ? "" : response.body().string();
+                    log.error("StravaService, page {} of the activity list failed: HTTP {} {}", page, response.code(), body);
+                    throw new IOException("Strava activity list failed on page " + page + ", HTTP " + response.code());
                 }
-            }catch (Exception e) {
-                log.error("StravaService, Something went badly wrong processing strava data", e);
+                List<StravaActivityResponse> parsed = new Gson().fromJson(response.body().string(), listOfMyClassObject);
+                outputList = parsed == null ? List.of() : parsed;
+                log.info("Page number: {}", page);
+            } catch (IOException e) {
+                throw e;
+            } catch (Exception e) {
+                log.error("StravaService, could not process page {} of the activity list", page, e);
+                throw new IOException("Strava activity list could not be processed on page " + page, e);
             }
             if (!outputList.isEmpty()) {
                 stravaActivityResponses.addAll(outputList);

@@ -188,6 +188,26 @@ class PersistentActivityProcessServiceTest {
     }
 
     @Test
+    void anAthleteWhoseStravaFetchFailsKeepsTheirStoredResultsAndOthersStillRebuild() throws Exception {
+        BootcampAthlete failing = createAthlete("athlete-fails", "Fails", "Fetch", 20.0);
+        BootcampAthlete fine = createAthlete("athlete-fine", "Fine", "Fetch", 20.0);
+        FakeDBService db = new FakeDBService(List.of(failing, fine));
+        db.athleteIdsByCompetitionAthleteId.put(1L, failing.getId());
+        db.athleteIdsByCompetitionAthleteId.put(2L, fine.getId());
+        db.competitionConfigsByCompetitionAthleteId.put(1L, new DBService.CompetitionAthleteConfig(101L, 20.0, BootcampConstants.START_TIMESTAMP, null, "Australia/Sydney"));
+        db.competitionConfigsByCompetitionAthleteId.put(2L, new DBService.CompetitionAthleteConfig(101L, 20.0, BootcampConstants.START_TIMESTAMP, null, "Australia/Sydney"));
+        FakeStravaService strava = new FakeStravaService(List.of(runActivity(4001L, 5.0, BootcampConstants.START_TIMESTAMP + 1000L)));
+        strava.failTheFirstFetches = 1;
+        PersistentActivityProcessService service = new TestPersistentActivityProcessService(db, strava, 1);
+
+        service.prepareSummary();   // must not throw
+
+        assertEquals(1, db.replacedCompetitionStates.size(), "only the athlete whose fetch worked was rewritten");
+        assertEquals(2L, db.replacedCompetitionStates.get(0).competitionAthleteId());
+        assertEquals(5.0, db.replacedCompetitionStates.get(0).summaryRow().distanceToDate(), 0.0001);
+    }
+
+    @Test
     void rebuildForSingleWeekCompetitionPersistsCurrentWeekWhenNoActivitiesExist() throws Exception {
         BootcampAthlete athlete = createAthlete("athlete-empty", "New", "Starter", 20.0);
         FakeDBService db = new FakeDBService(List.of(athlete));
@@ -470,6 +490,11 @@ class PersistentActivityProcessServiceTest {
         }
 
         @Override
+        protected List<BootcampAthlete> findAllAthletes() {
+            return fakeDbService.allAthletes;
+        }
+
+        @Override
         protected List<Long> listActiveCompetitionIds() {
             return fakeDbService.listActiveCompetitionIds();
         }
@@ -583,6 +608,7 @@ class PersistentActivityProcessServiceTest {
     private static final class FakeStravaService extends StravaService {
         private final List<StravaActivityResponse> activities;
         private int fetchCalls;
+        private int failTheFirstFetches;
 
         private FakeStravaService(List<StravaActivityResponse> activities) {
             this.activities = activities;
@@ -594,14 +620,16 @@ class PersistentActivityProcessServiceTest {
         }
 
         @Override
-        public List<StravaActivityResponse> getAthleteActivitiesForPeriod(long after, String accessToken) {
-            fetchCalls++;
-            return activities;
+        public List<StravaActivityResponse> getAthleteActivitiesForPeriod(long after, String accessToken) throws java.io.IOException {
+            return getAthleteActivitiesForPeriod(after, null, accessToken);
         }
 
         @Override
-        public List<StravaActivityResponse> getAthleteActivitiesForPeriod(long after, Long before, String accessToken) {
+        public List<StravaActivityResponse> getAthleteActivitiesForPeriod(long after, Long before, String accessToken) throws java.io.IOException {
             fetchCalls++;
+            if (fetchCalls <= failTheFirstFetches) {
+                throw new java.io.IOException("Strava activity list failed on page 2, HTTP 429");
+            }
             return activities;
         }
     }

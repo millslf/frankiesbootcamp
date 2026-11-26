@@ -54,7 +54,8 @@ public class PersistentActivityProcessService {
     }
 
     public void prepareSummary() throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
-        List<BootcampAthlete> athletes = dbService.findAllAthletes();
+        List<BootcampAthlete> athletes = findAllAthletes();
+        int skipped = 0;
         for (BootcampAthlete athlete : athletes) {
             if (athlete.getId() == null || athlete.getId().isBlank() || athlete.getId().startsWith("local-")) {
                 continue;
@@ -62,10 +63,23 @@ public class PersistentActivityProcessService {
             if (!hasActiveCompetitionMembership(athlete.getId())) {
                 continue;
             }
-            rebuildCurrentCompetitionStates(athlete);
+            try {
+                rebuildCurrentCompetitionStates(athlete);
+            } catch (IOException e) {
+                // Strava failed for this athlete (rate limit, timeout...). Keep their last good stored state and carry on with the rest.
+                LOG.error("Skipped athlete " + athlete.getId() + ": Strava fetch failed, their stored results are unchanged. " + e.getMessage());
+                skipped++;
+            }
+        }
+        if (skipped > 0) {
+            LOG.warn("Summary rebuild finished with " + skipped + " athlete(s) skipped because Strava failed; they keep their previous results until the next run.");
         }
         persistHonourRollRows();
         regenerateSummaryMaps();
+    }
+
+    protected List<BootcampAthlete> findAllAthletes() throws SQLException {
+        return dbService.findAllAthletes();
     }
 
     public void prepareAllCompetitionSummaries() throws SQLException, CredentialStoreException, NoSuchAlgorithmException, IOException {
@@ -109,7 +123,12 @@ public class PersistentActivityProcessService {
             if (competitionAthleteId == null) {
                 continue;
             }
-            rebuildAthleteStateForCompetition(athlete, competitionAthleteId);
+            try {
+                rebuildAthleteStateForCompetition(athlete, competitionAthleteId);
+            } catch (IOException e) {
+                LOG.error("Skipped athlete " + athlete.getId() + " in competition " + competitionId
+                        + ": Strava fetch failed, their stored results are unchanged. " + e.getMessage());
+            }
         }
         persistCompetitionHonourRollRows(competitionId);
         regenerateSummaryMaps();
