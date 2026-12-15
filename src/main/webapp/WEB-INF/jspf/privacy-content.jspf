@@ -2,7 +2,7 @@
     <div class="page-card">
         <div class="page-body page-typography">
             <h1>&#x1F512; Privacy Policy for Our Friendly Exercise Program</h1>
-            <p><em>Last updated: July 2025</em></p>
+            <p><em>Last updated: December 2026</em></p>
 
             <p>Hi there!<br>
                 We&rsquo;re so glad you&rsquo;re joining our small and friendly online exercise group. We believe in
@@ -11,9 +11,9 @@
 
             <p class="section-title">1. What Information We Collect</p>
             <ul>
-                <li><strong>Identity & sign-in</strong> &ndash; Your name or nickname and email address (e.g., via Google OAuth) so we can recognize you.</li>
+                <li><strong>Identity & sign-in</strong> &ndash; Your name or nickname and email address, through our sign-in provider (Auth0, which can use Google), so we can recognize you.</li>
                 <li><strong>Activity data (optional)</strong> &ndash; If you connect Strava, we may receive basic activity details you approve (e.g., distance, type, time). You can revoke this at any time in Strava.</li>
-                <li><strong>Community content</strong> &ndash; Comments/messages if we have a shared space.</li>
+                <li><strong>Community content</strong> &ndash; Messages you send to the FrankiZen chat, and the short profile text you choose to add.</li>
                 <li><strong>Technical info</strong> &ndash; Basic logs/cookies for security and sessions (see below).</li>
             </ul>
             <p>We do <em>not</em> collect sensitive categories (e.g., payment info, medical diagnoses) and we don&rsquo;t need them for this program.</p>
@@ -40,17 +40,18 @@
 
             <p class="section-title">5. Third Parties</p>
             <ul>
-                <li><strong>Google (OAuth)</strong> &ndash; Sign-in only.</li>
+                <li><strong>Auth0 / Google</strong> &ndash; Sign-in only.</li>
+                <li><strong>OpenAI</strong> &ndash; The text of your FrankiZen chat messages, and the summary of your results the chat needs to answer, are sent to OpenAI to write the reply. They are not used for advertising.</li>
                 <li><strong>Strava (optional)</strong> &ndash; Imports activity data you authorize; you can disconnect anytime in Strava.</li>
                 <li><strong>Hosting/logging</strong> &ndash; Standard server hosting and logs for security and reliability.</li>
             </ul>
 
             <p class="section-title">6. Data Retention & Deletion</p>
-            <p>We keep your account data while you participate. You can request deletion at any time, and we&rsquo;ll remove account-level data within 30 days (and earlier where possible). You can also revoke Strava access from your Strava account settings.</p>
+            <p>We keep your account data while you participate. You can delete your account yourself at any time from the profile menu (&ldquo;Delete my account&rdquo;). That removes your activities, scores, chat messages, profile text, invitations and sign-in record straight away, and asks Strava to revoke our access. In finished competitions your name in the weekly winners becomes &ldquo;Former member&rdquo;, and in live ones results are recalculated without you. Backups keep a copy for up to 30 days, then it ages out. Your login with the sign-in provider is theirs, not ours, so we can&rsquo;t delete it. You can also revoke Strava access any time from your Strava account settings.</p>
 
             <p class="section-title">7. Your Choices</p>
             <ul>
-                <li>Ask us to remove your information.</li>
+                <li>Delete your account and information yourself, or ask us to.</li>
                 <li>Choose what you share or keep private.</li>
                 <li>Leave the group at any time.</li>
             </ul>

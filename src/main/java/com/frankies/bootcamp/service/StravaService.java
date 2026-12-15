@@ -194,6 +194,33 @@ public class StravaService {
         return athlete;
     }
 
+    /**
+     * Revokes this app's access to the athlete's Strava account (the same as them removing it in Strava settings).
+     * Best effort: returns false and logs when Strava cannot be reached or refuses, so the caller can tell the person to do it themselves.
+     */
+    public boolean deauthorize(String accessToken) {
+        if (accessToken == null || accessToken.isBlank()) {
+            return false;
+        }
+        try {
+            OkHttpClient client = new OkHttpClient.Builder().build();
+            Request request = new Request.Builder()
+                    .url(StravaEndpoints.deauthorizeUrl())
+                    .post(new okhttp3.FormBody.Builder().add("access_token", accessToken).build())
+                    .build();
+            try (Response response = client.newCall(request).execute()) {
+                if (response.isSuccessful()) {
+                    return true;
+                }
+                log.warn("StravaService: deauthorize was refused, HTTP " + response.code());
+                return false;
+            }
+        } catch (Exception e) {
+            log.warn("StravaService: deauthorize failed: " + e.getMessage());
+            return false;
+        }
+    }
+
     public List<StravaActivityResponse> getAthleteActivitiesForPeriod(long after, String bearer) throws IOException {
         return getAthleteActivitiesForPeriod(after, null, bearer);
     }

@@ -84,6 +84,10 @@ public class TestStravaServlet extends HttpServlet {
         try {
             if (path.equals("/v3/oauth/token")) {
                 token(req, resp);
+            } else if (path.equals("/v3/oauth/deauthorize")) {
+                // Real Strava revokes the access token; the fake just says yes (the app's database is what the tests check).
+                resp.setContentType("application/json;charset=UTF-8");
+                resp.getWriter().write("{\"access_token\":\"" + (req.getParameter("access_token") == null ? "" : "revoked") + "\"}");
             } else {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND);
             }

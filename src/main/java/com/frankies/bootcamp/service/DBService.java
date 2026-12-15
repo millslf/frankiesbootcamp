@@ -1084,6 +1084,137 @@ public class DBService {
         }
     }
 
+    /**
+     * Names of live competitions this athlete is the ONLY admin of while other people are still in them. Such a competition
+     * would be left without anyone running it, so the account cannot be deleted until it is ended or handed to another admin.
+     */
+    public List<String> competitionsBlockingAccountDeletion(String athleteId) throws SQLException {
+        List<String> names = new ArrayList<>();
+        try (Connection connection = ds.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT c.name FROM competition_athlete me JOIN competitions c ON c.id = me.competition_id " +
+                             "WHERE me.athlete_id = ? AND me.role = 'admin' AND me.status = 'active' AND c.status = 'active' " +
+                             "AND EXISTS (SELECT 1 FROM competition_athlete o WHERE o.competition_id = me.competition_id AND o.athlete_id <> me.athlete_id AND o.status = 'active') " +
+                             "AND NOT EXISTS (SELECT 1 FROM competition_athlete a2 WHERE a2.competition_id = me.competition_id AND a2.athlete_id <> me.athlete_id AND a2.role = 'admin' AND a2.status = 'active') " +
+                             "ORDER BY c.name")) {
+            statement.setString(1, athleteId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    names.add(resultSet.getString("name"));
+                }
+            }
+        }
+        return names;
+    }
+
+    /** What shows instead of a deleted person's name in a finished competition's weekly winners. */
+    public static final String FORMER_MEMBER_NAME = "Former member";
+
+    /**
+     * Deletes everything stored about one person, in one transaction (all or nothing): their activities and scores in every
+     * competition, chat messages, profile text, audit log, invitations sent to or by them, sign-in identity and the athlete record.
+     * Competitions only they were in are deleted too (never the default competition 1). Their name in stored weekly winners
+     * becomes {@link #FORMER_MEMBER_NAME}; for live competitions the winners are rebuilt from the remaining people each night.
+     */
+    public void deleteAccountData(String athleteId, String userId, String email) throws SQLException {
+        try (Connection connection = ds.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                String fullName = null;
+                String athleteEmail = null;
+                try (PreparedStatement select = connection.prepareStatement("SELECT firstname, lastname, email FROM athletes WHERE id = ?")) {
+                    select.setString(1, athleteId);
+                    try (ResultSet resultSet = select.executeQuery()) {
+                        if (resultSet.next()) {
+                            fullName = (String.valueOf(resultSet.getString("firstname")) + " " + String.valueOf(resultSet.getString("lastname")));
+                            athleteEmail = resultSet.getString("email");
+                        }
+                    }
+                }
+                List<String> emails = new ArrayList<>();
+                for (String candidate : new String[]{email, athleteEmail}) {
+                    if (candidate != null && !candidate.isBlank() && !emails.contains(candidate.trim().toLowerCase())) {
+                        emails.add(candidate.trim().toLowerCase());
+                    }
+                }
+
+                // 1. Their name in stored weekly winners (competitions they were in).
+                if (fullName != null) {
+                    for (String column : new String[]{"distance_winner_name", "percent_winner_name"}) {
+                        try (PreparedStatement update = connection.prepareStatement(
+                                "UPDATE competition_honour_roll SET " + column + " = ? WHERE " + column + " = ? " +
+                                        "AND competition_id IN (SELECT competition_id FROM competition_athlete WHERE athlete_id = ?)")) {
+                            update.setString(1, FORMER_MEMBER_NAME);
+                            update.setString(2, fullName);
+                            update.setString(3, athleteId);
+                            update.executeUpdate();
+                        }
+                    }
+                }
+
+                // 2. Competitions nobody else was ever in (except the default one) go away with them.
+                List<Long> onlyTheirs = new ArrayList<>();
+                try (PreparedStatement select = connection.prepareStatement(
+                        "SELECT me.competition_id FROM competition_athlete me WHERE me.athlete_id = ? AND me.competition_id <> 1 " +
+                                "AND NOT EXISTS (SELECT 1 FROM competition_athlete o WHERE o.competition_id = me.competition_id AND o.athlete_id <> me.athlete_id)")) {
+                    select.setString(1, athleteId);
+                    try (ResultSet resultSet = select.executeQuery()) {
+                        while (resultSet.next()) {
+                            onlyTheirs.add(resultSet.getLong(1));
+                        }
+                    }
+                }
+
+                // 3. Their rows in every competition (activities, weekly and summary stats and sick weeks follow by cascade).
+                executeDelete(connection, "DELETE FROM competition_athlete WHERE athlete_id = ?", athleteId);
+                for (Long competitionId : onlyTheirs) {
+                    try (PreparedStatement delete = connection.prepareStatement("DELETE FROM competitions WHERE id = ?")) {
+                        delete.setLong(1, competitionId);
+                        delete.executeUpdate();
+                    }
+                }
+
+                // 4. Everything else keyed by them.
+                executeDelete(connection, "DELETE FROM zenbot_messages WHERE athlete_id = ?", athleteId);
+                executeDelete(connection, "DELETE FROM athlete_profile_blurb WHERE athlete_id = ?", athleteId);
+                executeDelete(connection, "DELETE FROM athlete_audit_log WHERE athlete_id = ?", athleteId);
+                executeDelete(connection, "DELETE FROM competition_creation_log WHERE athlete_id = ?", athleteId);
+
+                // 5. Invitations sent by them or to them, and the log of invitation emails.
+                if (userId != null && !userId.isBlank()) {
+                    executeDelete(connection, "DELETE FROM competition_invitation WHERE invited_by_user_id = ? OR invited_user_id = ?", userId, userId);
+                    executeDelete(connection, "DELETE FROM invite_send_log WHERE sender_user_id = ?", userId);
+                }
+                for (String address : emails) {
+                    executeDelete(connection, "DELETE FROM competition_invitation WHERE invited_email_normalized = ?", address);
+                    executeDelete(connection, "DELETE FROM invite_send_log WHERE LOWER(recipient_email) = ?", address);
+                }
+
+                // 6. Sign-in identity, user, and finally the athlete record.
+                executeDelete(connection, "DELETE ai FROM auth_identities ai JOIN app_users u ON u.id = ai.user_id WHERE u.athlete_id = ? OR u.id = ?",
+                        athleteId, userId == null ? "" : userId);
+                executeDelete(connection, "DELETE FROM app_users WHERE athlete_id = ? OR id = ?", athleteId, userId == null ? "" : userId);
+                executeDelete(connection, "DELETE FROM athletes WHERE id = ?", athleteId);
+
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
+    private static void executeDelete(Connection connection, String sql, String... parameters) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < parameters.length; i++) {
+                statement.setString(i + 1, parameters[i]);
+            }
+            statement.executeUpdate();
+        }
+    }
+
     public void joinCompetition(long competitionId, String athleteId, double startingGoal) throws SQLException {
         try (
                 Connection connection = ds.getConnection();

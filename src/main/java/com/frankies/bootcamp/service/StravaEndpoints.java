@@ -31,6 +31,22 @@ public final class StravaEndpoints {
         return value == null || value.isBlank() ? REAL_AUTHORIZE_URL : value.trim();
     }
 
+    /**
+     * Where an athlete's access is revoked. Real Strava: its oauth/deauthorize address. When STRAVA_API_BASE points at the fake
+     * Strava (test mode) the fake's own endpoint is used, so a test can never revoke a real person's Strava access.
+     */
+    public static String deauthorizeUrl() {
+        String explicit = System.getProperty("STRAVA_DEAUTHORIZE_URL");
+        if (explicit != null && !explicit.isBlank()) {
+            return explicit.trim();
+        }
+        String apiBaseProperty = System.getProperty("STRAVA_API_BASE");
+        if (apiBaseProperty != null && !apiBaseProperty.isBlank()) {
+            return apiBase() + "/oauth/deauthorize";
+        }
+        return "https://www.strava.com/oauth/deauthorize";
+    }
+
     /** Client id/secret from the credential store. The fake Strava does not check them, so test mode needs no store. */
     public static String clientCredential(String alias) throws CredentialStoreException, NoSuchAlgorithmException {
         if (TestMode.enabled()) {
