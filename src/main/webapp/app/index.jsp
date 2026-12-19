@@ -111,7 +111,7 @@
             </div>
             <div class="modal-body">
                 <p class="mb-3">Questions, bugs, or gentle roast requests:</p>
-                <a class="btn btn-primary" href="mailto:support@mail.frankiesbootamp.com">support@mail.frankiesbootamp.com</a>
+                <a class="btn btn-primary" href="mailto:support@mail.frankiesbootcamp.com">support@mail.frankiesbootcamp.com</a>
             </div>
         </div>
     </div>
