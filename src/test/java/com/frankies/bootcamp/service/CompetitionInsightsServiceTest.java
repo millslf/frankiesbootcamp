@@ -122,6 +122,13 @@ class CompetitionInsightsServiceTest {
         assertEquals(2, streak.winners().size()); // Alex W1,W2 = 2; Blake's sick week 2 breaks his run, W3,W4 = 2
         assertEquals("2 weeks", streak.valueDisplay());
 
+        // Alex: 100, 120, 90, 105 = 104% average. Blake: sick week 2 left out, 150, 110, 200 = 153%.
+        CompetitionInsights.Award average = award(insights, "average-percent");
+        assertEquals(1, average.winners().size());
+        assertEquals("Blake", average.winners().get(0).athleteName());
+        assertEquals("153% of goal on average", average.valueDisplay());
+        assertEquals("104% of goal on average", average.ranking().get(1).displayValue());
+
         CompetitionInsights.Award biggest = award(insights, "biggest-smash");
         assertEquals("Blake", biggest.winners().get(0).athleteName());
         assertEquals("200% in week 4", biggest.valueDisplay());

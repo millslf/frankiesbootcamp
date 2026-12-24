@@ -84,6 +84,7 @@ public class CompetitionInsightsService {
         addCountAward(awards, "target-streak", "bi-fire", "Hottest streak",
                 "Longest run of back-to-back weeks at 100% of goal or better.", "week", weeksByAthlete,
                 weeks -> longestStreak(weeks, insightWeek));
+        addAveragePercentOfGoal(awards, weeksByAthlete);
         addBiggestSmash(awards, weeksByAthlete);
         addBiggestClimb(awards, performances, rankTrends);
         addCountAward(awards, "multi-sport", "bi-shuffle", "Jack of all trades",
@@ -112,6 +113,29 @@ public class CompetitionInsightsService {
             scores.put(entry.getKey(), new Score(count, count + " " + unit + (count == 1 ? "" : "s")));
         }
         addAward(awards, key, icon, title, description, unit, 0.0, scores);
+    }
+
+    /**
+     * Average percent of the weekly goal over the weeks counted so far. Sick weeks and weeks with no goal are left out, so
+     * being ill never drags it down. It rewards hitting and raising your own goal, whatever the goal is.
+     */
+    private void addAveragePercentOfGoal(List<CompetitionInsights.Award> awards,
+                                         Map<PerformanceResponse, Map<Integer, WeeklyPerformance>> weeksByAthlete) {
+        Map<PerformanceResponse, Score> scores = new LinkedHashMap<>();
+        for (Map.Entry<PerformanceResponse, Map<Integer, WeeklyPerformance>> entry : weeksByAthlete.entrySet()) {
+            double total = 0.0;
+            int counted = 0;
+            for (WeeklyPerformance week : entry.getValue().values()) {
+                if (!week.isSick() && week.getWeekGoal() != null && week.getWeekGoal() > 0.0) {
+                    total += value(week.getTotalPercentOfGoal());
+                    counted++;
+                }
+            }
+            double average = counted == 0 ? 0.0 : total / counted;
+            scores.put(entry.getKey(), new Score(average, Math.round(average * 100) + "% of goal on average"));
+        }
+        addAward(awards, "average-percent", "bi-percent", "Goal getters",
+                "Highest average percentage of the weekly goal (sick weeks left out).", "", 0.0, scores);
     }
 
     private void addBiggestSmash(List<CompetitionInsights.Award> awards,
