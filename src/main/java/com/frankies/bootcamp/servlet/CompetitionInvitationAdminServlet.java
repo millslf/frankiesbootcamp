@@ -48,7 +48,7 @@ public class CompetitionInvitationAdminServlet extends BootcampServlet {
             long competitionId = resolveCompetitionId(req);
             BootcampAthlete athlete = requireAdminAthlete(req, competitionId);
             String query = req.getParameter("q");
-            CompetitionInvitationPageView view = competitionInvitationService.loadAdminPage(competitionId, query);
+            CompetitionInvitationPageView view = competitionInvitationService.loadAdminPage(competitionId, query, athlete.getId());
             String status = req.getParameter("status");
             if ("removed".equals(status)) {
                 req.setAttribute("invitationAdminFeedback", "Removed pending invitation.");
@@ -83,6 +83,10 @@ public class CompetitionInvitationAdminServlet extends BootcampServlet {
             long competitionId = resolveCompetitionId(req);
             BootcampAthlete athlete = requireAdminAthlete(req, competitionId);
             String action = req.getParameter("action");
+            if ("inviteCandidate".equals(action) && "fetch".equals(req.getHeader("X-Requested-With"))) {
+                inviteCandidateAsJson(req, resp, competitionId, athlete);
+                return;
+            }
             String feedback = null;
             String error = null;
 
@@ -123,7 +127,7 @@ public class CompetitionInvitationAdminServlet extends BootcampServlet {
                 throw new IllegalArgumentException("Unsupported invite action.");
             }
 
-            CompetitionInvitationPageView view = competitionInvitationService.loadAdminPage(competitionId, req.getParameter("q"));
+            CompetitionInvitationPageView view = competitionInvitationService.loadAdminPage(competitionId, req.getParameter("q"), athlete.getId());
             req.setAttribute("adminAthlete", athlete);
             req.setAttribute("invitationAdminView", view);
             req.setAttribute("invitationAdminFeedback", feedback);
@@ -135,7 +139,7 @@ public class CompetitionInvitationAdminServlet extends BootcampServlet {
             try {
                 long competitionId = resolveCompetitionId(req);
                 BootcampAthlete athlete = requireAdminAthlete(req, competitionId);
-                CompetitionInvitationPageView view = competitionInvitationService.loadAdminPage(competitionId, req.getParameter("q"));
+                CompetitionInvitationPageView view = competitionInvitationService.loadAdminPage(competitionId, req.getParameter("q"), athlete.getId());
                 req.setAttribute("adminAthlete", athlete);
                 req.setAttribute("invitationAdminView", view);
                 req.setAttribute("invitationAdminError", e.getMessage());
@@ -150,6 +154,28 @@ public class CompetitionInvitationAdminServlet extends BootcampServlet {
         } catch (SQLException e) {
             log.error("Unable to load competition invitations", e);
             throw new IOException("Unable to load competition invitations", e);
+        }
+    }
+
+    /** The invite buttons on the page post with fetch and just need to know whether it worked, so they get a small JSON answer. */
+    private void inviteCandidateAsJson(HttpServletRequest req, HttpServletResponse resp, long competitionId, BootcampAthlete athlete) throws IOException {
+        resp.setContentType("application/json; charset=UTF-8");
+        try {
+            competitionInvitationService.inviteExistingUser(
+                    competitionId,
+                    athlete.getUserId(),
+                    req.getParameter("invitedUserId"),
+                    req.getParameter("invitedEmail"),
+                    req.getParameter("message"),
+                    req
+            );
+            resp.getWriter().write("{\"ok\":true,\"message\":\"Invited\"}");
+        } catch (IllegalArgumentException e) {
+            resp.getWriter().write("{\"ok\":false,\"message\":\"" + jsonEscape(e.getMessage()) + "\"}");
+        } catch (SQLException e) {
+            log.error("Unable to create invitation", e);
+            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            resp.getWriter().write("{\"ok\":false,\"message\":\"Could not send the invitation. Try again.\"}");
         }
     }
 

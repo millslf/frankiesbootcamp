@@ -171,6 +171,72 @@ class CompetitionInvitationServiceTest {
         assertTrue(result.message().contains("full"));
     }
 
+    private static com.frankies.bootcamp.model.PastParticipantRow past(String userId, String athleteId, String name, String email,
+                                                                        long competitionId, String competitionName, long start) {
+        return new com.frankies.bootcamp.model.PastParticipantRow(userId, athleteId, name, null, null, email, null,
+                "Perth", "WA", "Australia", competitionId, competitionName, start);
+    }
+
+    @Test
+    void pastParticipantsAreDistinctSortedAndLeaveOutCurrentMembersAndPendingInvites() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.competitions.put(9L, new CompetitionSummaryView(9L, "New Comp", "Australia/Sydney", Instant.now().getEpochSecond(), null, "active"));
+        BootcampAthlete member = new BootcampAthlete();
+        member.setId("ath-member");
+        repository.currentMembers.add(member);
+        repository.createStoredInvitation(9L, "pending@example.com", "usr-admin");
+        // newest competition first, as the database returns them
+        repository.pastRows.add(past("u-zoe", "ath-zoe", "zoe Zed", "zoe@example.com", 3L, "Summer 2026", 300L));
+        repository.pastRows.add(past("u-bob", "ath-bob", "Bob Brown", "bob@example.com", 3L, "Summer 2026", 300L));
+        repository.pastRows.add(past("u-bob", "ath-bob", "Bob Brown", "bob@example.com", 2L, "Winter 2025", 200L));   // same person again
+        repository.pastRows.add(past("u-amy", "ath-amy", "amy Adams", "amy@example.com", 2L, "Winter 2025", 200L));
+        repository.pastRows.add(past("u-member", "ath-member", "Already In", "in@example.com", 3L, "Summer 2026", 300L));
+        repository.pastRows.add(past("u-pend", "ath-pend", "Pending Pat", "pending@example.com", 3L, "Summer 2026", 300L));
+        repository.pastRows.add(past("u-me", "ath-admin", "The Admin", "admin@example.com", 3L, "Summer 2026", 300L));
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, new RecordingEmailService());
+
+        List<com.frankies.bootcamp.model.PastParticipantView> people = service.loadAdminPage(9L, null, "ath-admin").getPastParticipants();
+
+        assertEquals(List.of("amy Adams", "Bob Brown", "zoe Zed"),
+                people.stream().map(com.frankies.bootcamp.model.PastParticipantView::displayName).toList());   // A to Z, ignoring case, no repeats
+        assertEquals("Summer 2026", people.get(1).lastCompetitionName());                                    // Bob: the latest shared competition
+        assertEquals("Winter 2025", people.get(0).lastCompetitionName());
+        assertEquals("Perth, WA, Australia", people.get(0).location());
+    }
+
+    @Test
+    void thePastParticipantsListIsEmptyWithoutAnAdminAthlete() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.pastRows.add(past("u-amy", "ath-amy", "Amy Adams", "amy@example.com", 2L, "Winter 2025", 200L));
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, new RecordingEmailService());
+
+        assertTrue(service.loadAdminPage(9L, null).getPastParticipants().isEmpty());
+    }
+
+    @Test
+    void invitingAKnownUserUsesTheAddressTheServerHoldsNotTheOneTheBrowserSent() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.competitions.put(7L, new CompetitionSummaryView(7L, "Winter Bootcamp", "Australia/Sydney", Instant.now().getEpochSecond(), null, "active"));
+        repository.contacts.put("u-amy", new com.frankies.bootcamp.model.UserContact("Amy@Example.com", "ath-amy"));
+        RecordingEmailService emailService = new RecordingEmailService();
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, emailService);
+
+        CompetitionInvitationService.InviteRecord record = service.inviteExistingUser(7L, "usr-admin", "u-amy", "attacker@evil.example", null, null);
+
+        assertEquals("amy@example.com", record.invitedEmail());
+        assertEquals("u-amy", record.invitedUserId());
+    }
+
+    @Test
+    void invitingAKnownUserWhoIsAlreadyAMemberIsRefusedEvenWhenOnlyTheirAthleteIdIsKnown() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.contacts.put("u-amy", new com.frankies.bootcamp.model.UserContact("amy@example.com", "ath-amy"));
+        repository.activeMembers.add("ath-amy");
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, new RecordingEmailService());
+
+        assertThrows(IllegalArgumentException.class, () -> service.inviteExistingUser(7L, "usr-admin", "u-amy", null, null, null));
+    }
+
     private static final class RecordingEmailService extends CompetitionInvitationEmailService {
         private final List<String> sentSubjects = new ArrayList<>();
         private final List<String> sentBodies = new ArrayList<>();
@@ -192,6 +258,9 @@ class CompetitionInvitationServiceTest {
         private final Map<Long, CompetitionSummaryView> competitions = new HashMap<>();
         private final Map<String, Boolean> admins = new HashMap<>();
         private final List<String> activeMembers = new ArrayList<>();
+        private final List<BootcampAthlete> currentMembers = new ArrayList<>();
+        private final List<com.frankies.bootcamp.model.PastParticipantRow> pastRows = new ArrayList<>();
+        private final Map<String, com.frankies.bootcamp.model.UserContact> contacts = new HashMap<>();
         private long nextId = 1L;
 
         private CompetitionInvitationView createStoredInvitation(long competitionId, String email, String invitedByUserId) {
@@ -297,7 +366,17 @@ class CompetitionInvitationServiceTest {
 
         @Override
         public List<BootcampAthlete> listCompetitionAthletes(long competitionId) {
-            return List.of();
+            return currentMembers;
+        }
+
+        @Override
+        public List<com.frankies.bootcamp.model.PastParticipantRow> listPastParticipantRows(long competitionId, String athleteId) {
+            return pastRows;
+        }
+
+        @Override
+        public com.frankies.bootcamp.model.UserContact findUserContact(String userId) {
+            return contacts.get(userId);
         }
 
         @Override

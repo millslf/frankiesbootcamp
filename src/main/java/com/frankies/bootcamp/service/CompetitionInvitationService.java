@@ -40,6 +40,8 @@ public class CompetitionInvitationService {
         List<CompetitionInvitationView> listPendingInvitationsForCompetition(long competitionId) throws SQLException;
         List<BootcampAthlete> listCompetitionAthletes(long competitionId) throws SQLException;
         List<CompetitionInviteCandidateView> searchInviteCandidates(long competitionId, String query) throws SQLException;
+        List<com.frankies.bootcamp.model.PastParticipantRow> listPastParticipantRows(long competitionId, String athleteId) throws SQLException;
+        com.frankies.bootcamp.model.UserContact findUserContact(String userId) throws SQLException;
         void acceptInvitation(long invitationId, String athleteId, double startingGoal) throws SQLException;
         void declineInvitation(long invitationId) throws SQLException;
         boolean deleteInvitation(long invitationId) throws SQLException;
@@ -111,6 +113,16 @@ public class CompetitionInvitationService {
             }
 
             @Override
+            public List<com.frankies.bootcamp.model.PastParticipantRow> listPastParticipantRows(long competitionId, String athleteId) throws SQLException {
+                return dbService.listPastParticipantRows(competitionId, athleteId);
+            }
+
+            @Override
+            public com.frankies.bootcamp.model.UserContact findUserContact(String userId) throws SQLException {
+                return dbService.findUserContact(userId);
+            }
+
+            @Override
             public void acceptInvitation(long invitationId, String athleteId, double startingGoal) throws SQLException {
                 dbService.acceptCompetitionInvitation(invitationId, athleteId, startingGoal);
             }
@@ -165,6 +177,15 @@ public class CompetitionInvitationService {
     }
 
     public CompetitionInvitationPageView loadAdminPage(long competitionId, String query) throws SQLException {
+        return loadAdminPage(competitionId, query, null);
+    }
+
+    /**
+     * The invite page for a competition admin. With {@code adminAthleteId} it also lists the admin's past participants:
+     * people from competitions they were in themselves (never the whole site), who are not already in this competition and
+     * have no pending invitation, one row per person, A to Z, each with the latest competition they shared.
+     */
+    public CompetitionInvitationPageView loadAdminPage(long competitionId, String query, String adminAthleteId) throws SQLException {
         CompetitionSummaryView competition = repository.findCompetition(competitionId);
         List<BootcampAthlete> accepted = repository.listCompetitionAthletes(competitionId);
         List<CompetitionInvitationView> pending = repository.listPendingInvitationsForCompetition(competitionId);
@@ -172,16 +193,86 @@ public class CompetitionInvitationService {
         List<CompetitionInviteCandidateView> candidates = query == null || query.trim().length() < MIN_SEARCH_LETTERS
                 ? List.of()
                 : repository.searchInviteCandidates(competitionId, query.trim());
+        List<com.frankies.bootcamp.model.PastParticipantView> past = adminAthleteId == null || adminAthleteId.isBlank()
+                ? List.of()
+                : pastParticipants(competitionId, adminAthleteId, accepted, pending);
         return new CompetitionInvitationPageView(
                 competitionId,
                 competition == null ? "Competition" : competition.getName(),
                 accepted,
                 pending,
                 candidates,
+                past,
                 query,
                 null,
                 null
         );
+    }
+
+    private List<com.frankies.bootcamp.model.PastParticipantView> pastParticipants(long competitionId,
+                                                                                     String adminAthleteId,
+                                                                                     List<BootcampAthlete> members,
+                                                                                     List<CompetitionInvitationView> pending) throws SQLException {
+        java.util.Set<String> memberAthleteIds = new java.util.HashSet<>();
+        for (BootcampAthlete member : members) {
+            if (member.getId() != null) {
+                memberAthleteIds.add(member.getId());
+            }
+        }
+        java.util.Set<String> pendingUserIds = new java.util.HashSet<>();
+        java.util.Set<String> pendingEmails = new java.util.HashSet<>();
+        for (CompetitionInvitationView invitation : pending) {
+            if (invitation.getInvitedUserId() != null) {
+                pendingUserIds.add(invitation.getInvitedUserId());
+            }
+            String email = normalizeEmail(invitation.getInvitedEmail());
+            if (email != null) {
+                pendingEmails.add(email);
+            }
+        }
+        // Rows come newest competition first, so the first row seen for a person is the last competition they shared.
+        java.util.Map<String, com.frankies.bootcamp.model.PastParticipantRow> latestByPerson = new java.util.LinkedHashMap<>();
+        for (com.frankies.bootcamp.model.PastParticipantRow row : repository.listPastParticipantRows(competitionId, adminAthleteId)) {
+            if (row.userId() == null || row.competitionId() == competitionId
+                    || adminAthleteId.equals(row.athleteId()) || memberAthleteIds.contains(row.athleteId())
+                    || pendingUserIds.contains(row.userId())
+                    || (normalizeEmail(row.email()) != null && pendingEmails.contains(normalizeEmail(row.email())))) {
+                continue;
+            }
+            com.frankies.bootcamp.model.PastParticipantRow kept = latestByPerson.get(row.userId());
+            if (kept == null || row.competitionStart() > kept.competitionStart()
+                    || (row.competitionStart() == kept.competitionStart() && row.competitionId() > kept.competitionId())) {
+                latestByPerson.put(row.userId(), row);
+            }
+        }
+        List<com.frankies.bootcamp.model.PastParticipantView> result = new java.util.ArrayList<>();
+        for (com.frankies.bootcamp.model.PastParticipantRow row : latestByPerson.values()) {
+            result.add(new com.frankies.bootcamp.model.PastParticipantView(
+                    row.userId(), row.athleteId(), pastParticipantName(row), row.profileMedium(),
+                    joinLocation(row.city(), row.state(), row.country()), row.competitionName()));
+        }
+        result.sort(java.util.Comparator
+                .comparing(com.frankies.bootcamp.model.PastParticipantView::displayName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(com.frankies.bootcamp.model.PastParticipantView::userId));
+        return result;
+    }
+
+    private static String pastParticipantName(com.frankies.bootcamp.model.PastParticipantRow row) {
+        if (row.displayName() != null && !row.displayName().isBlank()) {
+            return row.displayName().trim();
+        }
+        String full = ((row.firstname() == null ? "" : row.firstname()) + " " + (row.lastname() == null ? "" : row.lastname())).trim();
+        return full.isEmpty() ? "Unnamed athlete" : full;
+    }
+
+    private static String joinLocation(String city, String state, String country) {
+        List<String> parts = new java.util.ArrayList<>();
+        for (String part : new String[]{city, state, country}) {
+            if (part != null && !part.isBlank()) {
+                parts.add(part.trim());
+            }
+        }
+        return String.join(", ", parts);
     }
 
     public List<CompetitionInvitationView> listPendingForUser(AuthenticatedUser user, BootcampAthlete athlete) throws SQLException {
@@ -243,11 +334,17 @@ public class CompetitionInvitationService {
     }
 
     public InviteRecord inviteExistingUser(long competitionId, String invitedByUserId, String invitedUserId, String invitedEmail, String customMessage, HttpServletRequest request) throws SQLException {
-        String normalizedEmail = normalizeEmail(invitedEmail);
+        // For a known user the server looks the address up itself: the browser does not have to send (or even see) it, and a
+        // posted address can never be attached to somebody else's user id.
+        com.frankies.bootcamp.model.UserContact contact = invitedUserId == null ? null : repository.findUserContact(invitedUserId);
+        String normalizedEmail = normalizeEmail(contact != null && contact.email() != null ? contact.email() : invitedEmail);
         if (normalizedEmail == null) {
             throw new IllegalArgumentException("Selected athlete must have an email address.");
         }
         if (invitedUserId != null && repository.athleteBelongsToCompetition(invitedUserId, competitionId)) {
+            throw new IllegalArgumentException("Selected athlete is already active in this competition.");
+        }
+        if (contact != null && contact.athleteId() != null && repository.athleteBelongsToCompetition(contact.athleteId(), competitionId)) {
             throw new IllegalArgumentException("Selected athlete is already active in this competition.");
         }
         if (repository.hasActiveInvitationForEmail(competitionId, normalizedEmail) || (invitedUserId != null && repository.hasActiveInvitationForUser(competitionId, invitedUserId))) {

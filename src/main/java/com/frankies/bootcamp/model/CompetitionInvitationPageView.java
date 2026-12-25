@@ -8,15 +8,29 @@ public class CompetitionInvitationPageView {
     private final List<BootcampAthlete> acceptedAthletes;
     private final List<CompetitionInvitationView> pendingInvitations;
     private final List<CompetitionInviteCandidateView> candidates;
+    private final List<PastParticipantView> pastParticipants;
     private final String searchQuery;
     private final String feedbackMessage;
     private final String errorMessage;
 
     public CompetitionInvitationPageView(long competitionId,
                                          String competitionName,
-    List<BootcampAthlete> acceptedAthletes,
+                                         List<BootcampAthlete> acceptedAthletes,
                                          List<CompetitionInvitationView> pendingInvitations,
                                          List<CompetitionInviteCandidateView> candidates,
+                                         String searchQuery,
+                                         String feedbackMessage,
+                                         String errorMessage) {
+        this(competitionId, competitionName, acceptedAthletes, pendingInvitations, candidates, List.of(), searchQuery,
+                feedbackMessage, errorMessage);
+    }
+
+    public CompetitionInvitationPageView(long competitionId,
+                                         String competitionName,
+                                         List<BootcampAthlete> acceptedAthletes,
+                                         List<CompetitionInvitationView> pendingInvitations,
+                                         List<CompetitionInviteCandidateView> candidates,
+                                         List<PastParticipantView> pastParticipants,
                                          String searchQuery,
                                          String feedbackMessage,
                                          String errorMessage) {
@@ -25,6 +39,7 @@ public class CompetitionInvitationPageView {
         this.acceptedAthletes = acceptedAthletes;
         this.pendingInvitations = pendingInvitations;
         this.candidates = candidates;
+        this.pastParticipants = pastParticipants == null ? List.of() : pastParticipants;
         this.searchQuery = searchQuery;
         this.feedbackMessage = feedbackMessage;
         this.errorMessage = errorMessage;
@@ -35,6 +50,7 @@ public class CompetitionInvitationPageView {
     public List<BootcampAthlete> getAcceptedAthletes() { return acceptedAthletes; }
     public List<CompetitionInvitationView> getPendingInvitations() { return pendingInvitations; }
     public List<CompetitionInviteCandidateView> getCandidates() { return candidates; }
+    public List<PastParticipantView> getPastParticipants() { return pastParticipants; }
     public String getSearchQuery() { return searchQuery; }
     public String getFeedbackMessage() { return feedbackMessage; }
     public String getErrorMessage() { return errorMessage; }

@@ -1853,7 +1853,8 @@ public class DBService {
                                 "EXISTS(SELECT 1 FROM competition_athlete ca WHERE ca.competition_id = ? AND ca.athlete_id = a.id AND ca.status = 'active') AS already_in_competition " +
                                 "FROM app_users u " +
                                 "LEFT JOIN athletes a ON a.user_id = u.id OR (a.email IS NOT NULL AND LOWER(a.email) = LOWER(u.email)) " +
-                                "WHERE (LOWER(u.display_name) LIKE ? OR LOWER(COALESCE(a.firstname, '')) LIKE ? OR LOWER(COALESCE(a.lastname, '')) LIKE ?) " +
+                                "WHERE (LOWER(u.display_name) LIKE ? OR LOWER(COALESCE(a.firstname, '')) LIKE ? OR LOWER(COALESCE(a.lastname, '')) LIKE ? " +
+                                "OR (? <> '' AND (LOWER(u.email) = ? OR LOWER(a.email) = ?))) " +
                                 "AND NOT EXISTS (SELECT 1 FROM competition_athlete ca2 WHERE ca2.competition_id = ? AND ca2.athlete_id = a.id AND ca2.status = 'active') " +
                                 "ORDER BY already_in_competition ASC, COALESCE(u.display_name, CONCAT(a.firstname, ' ', a.lastname)) ASC"
                 )
@@ -1863,7 +1864,12 @@ public class DBService {
             statement.setString(2, like);
             statement.setString(3, like);
             statement.setString(4, like);
-            statement.setLong(5, competitionId);
+            // An email address only matches when the WHOLE address is typed, so the search cannot be used to discover who is registered.
+            String exactEmail = normalizedQuery.contains("@") ? normalizedQuery : "";
+            statement.setString(5, exactEmail);
+            statement.setString(6, exactEmail);
+            statement.setString(7, exactEmail);
+            statement.setLong(8, competitionId);
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
                     String displayName = resultSet.getString("display_name");
@@ -1888,6 +1894,73 @@ public class DBService {
             }
         }
         return candidates;
+    }
+
+    /**
+     * Everyone (except the person themselves) who was in any OTHER competition that this athlete was also in: one row per
+     * person per shared competition, newest competition first. Limited to the athlete's own past competitions on purpose:
+     * it is a shortcut list, not a way to browse everyone on the site. The service makes it distinct and sorted.
+     */
+    public List<com.frankies.bootcamp.model.PastParticipantRow> listPastParticipantRows(long currentCompetitionId, String athleteId) throws SQLException {
+        List<com.frankies.bootcamp.model.PastParticipantRow> rows = new ArrayList<>();
+        try (
+                Connection connection = ds.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT u.id AS user_id, a.id AS athlete_id, u.display_name, a.firstname, a.lastname, COALESCE(u.email, a.email) AS email, " +
+                                "a.profile_medium, a.city, a.state, a.country, c.id AS competition_id, c.name AS competition_name, c.start_timestamp " +
+                                "FROM competition_athlete mine " +
+                                "JOIN competition_athlete other ON other.competition_id = mine.competition_id AND other.athlete_id <> mine.athlete_id " +
+                                "JOIN competitions c ON c.id = other.competition_id " +
+                                "JOIN athletes a ON a.id = other.athlete_id " +
+                                "JOIN app_users u ON u.athlete_id = a.id OR a.user_id = u.id " +
+                                "WHERE mine.athlete_id = ? AND mine.competition_id <> ? " +
+                                "ORDER BY c.start_timestamp DESC, c.id DESC LIMIT 2000"
+                )
+        ) {
+            statement.setString(1, athleteId);
+            statement.setLong(2, currentCompetitionId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    rows.add(new com.frankies.bootcamp.model.PastParticipantRow(
+                            resultSet.getString("user_id"),
+                            resultSet.getString("athlete_id"),
+                            resultSet.getString("display_name"),
+                            resultSet.getString("firstname"),
+                            resultSet.getString("lastname"),
+                            resultSet.getString("email"),
+                            resultSet.getString("profile_medium"),
+                            resultSet.getString("city"),
+                            resultSet.getString("state"),
+                            resultSet.getString("country"),
+                            resultSet.getLong("competition_id"),
+                            resultSet.getString("competition_name"),
+                            resultSet.getLong("start_timestamp")
+                    ));
+                }
+            }
+        }
+        return rows;
+    }
+
+    /** The address and athlete of a known user, looked up on the server so the browser never has to send (or see) an email. */
+    public com.frankies.bootcamp.model.UserContact findUserContact(String userId) throws SQLException {
+        if (userId == null || userId.isBlank()) {
+            return null;
+        }
+        try (
+                Connection connection = ds.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT COALESCE(u.email, a.email) AS email, a.id AS athlete_id FROM app_users u " +
+                                "LEFT JOIN athletes a ON a.id = u.athlete_id OR a.user_id = u.id WHERE u.id = ? LIMIT 1"
+                )
+        ) {
+            statement.setString(1, userId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next()
+                        ? new com.frankies.bootcamp.model.UserContact(resultSet.getString("email"), resultSet.getString("athlete_id"))
+                        : null;
+            }
+        }
     }
 
     public void acceptCompetitionInvitation(long invitationId, String athleteId, double startingGoal) throws SQLException {

@@ -2,6 +2,7 @@
 <%@ page import="com.frankies.bootcamp.model.CompetitionInvitationPageView" %>
 <%@ page import="com.frankies.bootcamp.model.CompetitionInvitationView" %>
 <%@ page import="com.frankies.bootcamp.model.CompetitionInviteCandidateView" %>
+<%@ page import="com.frankies.bootcamp.model.PastParticipantView" %>
 <%@ page import="com.frankies.bootcamp.model.BootcampAthlete" %>
 <%@ page import="java.util.List" %>
 <%
@@ -111,6 +112,8 @@
         .invite-rewrite-button:hover {
             opacity: 1;
         }
+        .past-participants { max-height: 60vh; overflow-y: auto; }
+        .min-w-0 { min-width: 0; }
     </style>
 </head>
 <body class="bg-light">
@@ -121,7 +124,7 @@
         <div class="col-lg-10">
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-body p-4">
-                    <h1 class="h4 mb-3">Manage invitations for <%= escapeHtml(view == null ? "competition" : view.getCompetitionName()) %></h1>
+                    <h1 class="h4 mb-3">Add participants to <%= escapeHtml(view == null ? "competition" : view.getCompetitionName()) %></h1>
                     <% if (feedback != null && !feedback.isBlank()) { %>
                     <div class="alert alert-success" role="alert"><%= escapeHtml(feedback) %></div>
                     <% } %>
@@ -129,46 +132,69 @@
                     <div class="alert alert-danger" role="alert"><%= escapeHtml(error) %></div>
                     <% } %>
 
-                    <form method="post" action="<%=pageContextPath%>/app/competition-invitations">
-                        <input type="hidden" name="action" value="bulkInvite">
-                        <input type="hidden" name="competitionId" value="<%= view == null ? "" : view.getCompetitionId() %>">
-                        <div class="mb-3">
-                            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-1">
-                                <label class="form-label mb-0" for="emails">Invite by email</label>
-                            </div>
-                            <textarea class="form-control" id="emails" name="emails" rows="4" placeholder="comma, newline, or semicolon separated emails"></textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label mb-1" for="message">Invite message</label>
-                            <div class="invite-message-wrap">
-                                <textarea class="form-control" id="message" name="message" rows="4" placeholder="Add a friendly note for the invite email"><%= inviteMessage == null ? "" : escapeHtml(inviteMessage) %></textarea>
-                                <button class="<%= iconOnlyRewriteButtonClass() %>" type="button" id="rewriteInviteMessageBtn" aria-label="AI rewrite invite message" title="AI rewrite invite message">
-                                    <i class="bi bi-magic"></i>
-                                </button>
-                            </div>
-                            <div class="form-text">Keep your voice; AI can polish it or draft one from the bootcamp motto.</div>
-                        </div>
-                        <button class="btn btn-primary" type="submit">Send invitations</button>
-                    </form>
-                </div>
-            </div>
-
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-body p-4">
-                    <h2 class="h5 mb-3">Search existing users by name</h2>
+                    <h2 class="h5 mb-1">Find people</h2>
+                    <p class="text-muted small mb-2">Search anyone on Frankies Bootcamp by name. They get an invitation and can accept or decline.</p>
                     <form class="mb-3" method="get" action="<%=pageContextPath%>/app/competition-invitations" data-candidate-search>
                         <input type="hidden" name="competitionId" value="<%= view == null ? "" : view.getCompetitionId() %>">
-                        <div class="input-group">
-                            <input class="form-control" name="q" autocomplete="off" value="<%= escapeHtml(view == null || view.getSearchQuery() == null ? "" : view.getSearchQuery()) %>" placeholder="Type at least 3 letters of a name">
-                            <button class="btn btn-outline-primary" type="submit">Search</button>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input class="form-control" name="q" type="search" autocomplete="off" value="<%= escapeHtml(view == null || view.getSearchQuery() == null ? "" : view.getSearchQuery()) %>" placeholder="Search by name" aria-label="Search by name">
                         </div>
                     </form>
 
+                    <div class="mb-3">
+                        <label class="form-label mb-1" for="message">Note to send with each invitation (optional)</label>
+                        <div class="invite-message-wrap">
+                            <textarea class="form-control" id="message" name="message" form="bulkInviteForm" rows="3" placeholder="Add a friendly note for the invite email"><%= inviteMessage == null ? "" : escapeHtml(inviteMessage) %></textarea>
+                            <button class="<%= iconOnlyRewriteButtonClass() %>" type="button" id="rewriteInviteMessageBtn" aria-label="AI rewrite invite message" title="AI rewrite invite message">
+                                <i class="bi bi-magic"></i>
+                            </button>
+                        </div>
+                        <div class="form-text">Keep your voice; AI can polish it or draft one from the bootcamp motto.</div>
+                    </div>
+
+                    <% List<PastParticipantView> pastParticipants = view == null ? java.util.Collections.<PastParticipantView>emptyList() : view.getPastParticipants(); %>
+                    <% if (!pastParticipants.isEmpty()) { %>
+                    <h2 class="h5 mb-2">Past participants <span class="text-muted fw-normal small">(<%= pastParticipants.size() %>)</span></h2>
+                    <div class="list-group past-participants mb-2" data-past-list>
+                        <% for (PastParticipantView person : pastParticipants) { %>
+                        <div class="list-group-item d-flex align-items-center justify-content-between gap-2" data-past-row data-user-id="<%= escapeHtml(person.userId()) %>" data-search="<%= escapeHtml((person.displayName() + " " + person.location()).toLowerCase()) %>">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <% if (person.profileMedium() != null && !person.profileMedium().isBlank()) { %>
+                                <img class="user-avatar" src="<%= escapeHtml(person.profileMedium()) %>" alt="">
+                                <span class="user-avatar-placeholder d-none"><i class="bi bi-person"></i></span>
+                                <% } else { %>
+                                <span class="user-avatar-placeholder"><i class="bi bi-person"></i></span>
+                                <% } %>
+                                <div class="min-w-0">
+                                    <div class="fw-semibold text-truncate"><%= escapeHtml(person.displayName()) %></div>
+                                    <% if (!person.location().isBlank()) { %>
+                                    <div class="text-muted small text-truncate"><%= escapeHtml(person.location()) %></div>
+                                    <% } %>
+                                    <% if (person.lastCompetitionName() != null && !person.lastCompetitionName().isBlank()) { %>
+                                    <div class="text-muted small text-truncate">Last: <%= escapeHtml(person.lastCompetitionName()) %></div>
+                                    <% } %>
+                                </div>
+                            </div>
+                            <form method="post" action="<%=pageContextPath%>/app/competition-invitations" data-invite-form="candidate" class="flex-shrink-0">
+                                <input type="hidden" name="action" value="inviteCandidate">
+                                <input type="hidden" name="competitionId" value="<%= view.getCompetitionId() %>">
+                                <input type="hidden" name="invitedUserId" value="<%= escapeHtml(person.userId()) %>">
+                                <input type="hidden" name="message" value="">
+                                <button class="btn btn-sm btn-primary" type="submit">Invite</button>
+                            </form>
+                        </div>
+                        <% } %>
+                    </div>
+                    <div class="text-muted small mb-3 d-none" data-past-empty>No past participants match. The results below search everyone.</div>
+                    <% } %>
+
+                    <h2 class="h5 mb-2 mt-3">Everyone on Frankies Bootcamp</h2>
                     <div data-candidate-results aria-live="polite">
                     <% if (view != null && view.getCandidates() != null && !view.getCandidates().isEmpty()) { %>
                     <div class="list-group">
                         <% for (CompetitionInviteCandidateView candidate : view.getCandidates()) { %>
-                        <div class="list-group-item">
+                        <div class="list-group-item" data-user-id="<%= escapeHtml(candidate.getUserId()) %>">
                             <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
                                 <div>
                                     <div class="d-flex align-items-center gap-2">
@@ -180,7 +206,6 @@
                                         <% } %>
                                         <div class="fw-semibold"><%= escapeHtml(candidate.getDisplayName()) %></div>
                                     </div>
-                                    <div class="text-muted small"><%= escapeHtml(maskEmail(candidate.getEmail())) %></div>
                                     <% String candidateLocation = formatLocation(candidate.getCity(), candidate.getState(), candidate.getCountry()); %>
                                     <% if (!candidateLocation.isBlank()) { %>
                                     <div class="text-muted small"><%= escapeHtml(candidateLocation) %></div>
@@ -193,7 +218,6 @@
                                     <input type="hidden" name="action" value="inviteCandidate">
                                     <input type="hidden" name="competitionId" value="<%= view.getCompetitionId() %>">
                                     <input type="hidden" name="invitedUserId" value="<%= escapeHtml(candidate.getUserId()) %>">
-                                    <input type="hidden" name="invitedEmail" value="<%= escapeHtml(candidate.getEmail()) %>">
                                     <input type="hidden" name="message" value="">
                                     <button class="btn btn-sm btn-primary" type="submit">Invite</button>
                                 </form>
@@ -207,6 +231,22 @@
                     <div class="alert alert-info mb-0"><%= typedQuery.isEmpty() ? "Type at least 3 letters of a name to search." : (typedQuery.length() < 3 ? "Keep typing: at least 3 letters." : "No one found with that name.") %></div>
                     <% } %>
                     </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 mb-1">Invite someone who is not on Frankies Bootcamp yet</h2>
+                    <p class="text-muted small mb-3">Type their email address and they get an invitation to sign up and join.</p>
+                    <form method="post" id="bulkInviteForm" action="<%=pageContextPath%>/app/competition-invitations">
+                        <input type="hidden" name="action" value="bulkInvite">
+                        <input type="hidden" name="competitionId" value="<%= view == null ? "" : view.getCompetitionId() %>">
+                        <div class="mb-3">
+                            <label class="form-label" for="emails">Email addresses</label>
+                            <textarea class="form-control" id="emails" name="emails" rows="3" placeholder="comma, newline, or semicolon separated emails"></textarea>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Send invitations</button>
+                    </form>
                 </div>
             </div>
 
@@ -422,6 +462,77 @@
                 event.preventDefault();
                 window.clearTimeout(timer);
                 search();
+            });
+        })();
+
+        // Past participants: filter them as you type, hide them from the site-wide results below, and invite without a page reload.
+        (function pastParticipantsAndInvites() {
+            const searchInput = document.querySelector('form[data-candidate-search] input[name="q"]');
+            const pastList = document.querySelector('[data-past-list]');
+            const pastEmpty = document.querySelector('[data-past-empty]');
+            const results = document.querySelector('[data-candidate-results]');
+            const messageField = document.getElementById('message');
+
+            function filterPast() {
+                if (!pastList || !searchInput) { return; }
+                const term = searchInput.value.trim().toLowerCase();
+                let shown = 0;
+                pastList.querySelectorAll('[data-past-row]').forEach(function (row) {
+                    const match = !term || (row.getAttribute('data-search') || '').indexOf(term) !== -1;
+                    row.classList.toggle('d-none', !match);
+                    if (match) { shown++; }
+                });
+                if (pastEmpty) { pastEmpty.classList.toggle('d-none', shown > 0); }
+            }
+
+            // Someone already in the past list is not shown a second time in the site-wide results.
+            function hidePastInResults() {
+                if (!pastList || !results) { return; }
+                const ids = new Set(Array.from(pastList.querySelectorAll('[data-past-row]')).map(function (row) { return row.getAttribute('data-user-id'); }));
+                results.querySelectorAll('.list-group-item[data-user-id]').forEach(function (item) {
+                    item.classList.toggle('d-none', ids.has(item.getAttribute('data-user-id')));
+                });
+            }
+
+            if (searchInput) { searchInput.addEventListener('input', filterPast); }
+            if (results && window.MutationObserver) { new MutationObserver(hidePastInResults).observe(results, { childList: true }); }
+            filterPast();
+            hidePastInResults();
+
+            document.addEventListener('submit', function (event) {
+                const form = event.target;
+                if (!form || !form.matches || !form.matches('form[data-invite-form="candidate"]') || !window.fetch) { return; }
+                event.preventDefault();
+                const hiddenMessage = form.querySelector('input[name="message"]');
+                if (hiddenMessage && messageField) { hiddenMessage.value = messageField.value; }
+                const button = form.querySelector('button[type="submit"]');
+                const note = form.parentNode.querySelector('.invite-error') || document.createElement('div');
+                note.className = 'invite-error text-danger small mt-1';
+                note.textContent = '';
+                if (button) { button.disabled = true; button.textContent = 'Inviting…'; }
+                fetch(form.getAttribute('action'), {
+                    method: 'POST',
+                    credentials: 'include',
+                    loadingOverlay: false,
+                    headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
+                    body: new URLSearchParams(new FormData(form))
+                })
+                    .then(function (response) { return response.json(); })
+                    .then(function (data) {
+                        if (data && data.ok) {
+                            const done = document.createElement('span');
+                            done.className = 'badge text-bg-success';
+                            done.textContent = 'Invited ✓';
+                            form.replaceWith(done);
+                        } else {
+                            throw new Error(data && data.message ? data.message : 'Could not send the invitation.');
+                        }
+                    })
+                    .catch(function (error) {
+                        if (button) { button.disabled = false; button.textContent = 'Invite'; }
+                        note.textContent = error && error.message ? error.message : 'Could not send the invitation.';
+                        form.after(note);
+                    });
             });
         })();
 
