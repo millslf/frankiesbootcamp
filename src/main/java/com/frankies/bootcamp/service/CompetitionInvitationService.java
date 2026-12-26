@@ -258,11 +258,12 @@ public class CompetitionInvitationService {
     }
 
     private static String pastParticipantName(com.frankies.bootcamp.model.PastParticipantRow row) {
-        if (row.displayName() != null && !row.displayName().isBlank()) {
+        // Some accounts have their email address saved as the display name; never show that to other people.
+        if (row.displayName() != null && !row.displayName().isBlank() && !row.displayName().contains("@")) {
             return row.displayName().trim();
         }
         String full = ((row.firstname() == null ? "" : row.firstname()) + " " + (row.lastname() == null ? "" : row.lastname())).trim();
-        return full.isEmpty() ? "Unnamed athlete" : full;
+        return full.isEmpty() || full.contains("@") ? "Frankies Bootcamp athlete" : full;
     }
 
     private static String joinLocation(String city, String state, String country) {

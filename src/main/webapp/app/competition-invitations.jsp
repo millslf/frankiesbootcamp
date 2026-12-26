@@ -133,7 +133,7 @@
                     <% } %>
 
                     <h2 class="h5 mb-1">Find people</h2>
-                    <p class="text-muted small mb-2">Search anyone on Frankies Bootcamp by name. They get an invitation and can accept or decline.</p>
+                    <p class="text-muted small mb-2">Pick from people you have competed with, or type 3 letters to search everyone on Frankies Bootcamp. They get an invitation and can accept or decline.</p>
                     <form class="mb-3" method="get" action="<%=pageContextPath%>/app/competition-invitations" data-candidate-search>
                         <input type="hidden" name="competitionId" value="<%= view == null ? "" : view.getCompetitionId() %>">
                         <div class="input-group input-group-lg">
@@ -142,16 +142,16 @@
                         </div>
                     </form>
 
-                    <div class="mb-3">
-                        <label class="form-label mb-1" for="message">Note to send with each invitation (optional)</label>
-                        <div class="invite-message-wrap">
+                    <details class="mb-3"<%= inviteMessage != null && !inviteMessage.isBlank() ? " open" : "" %>>
+                        <summary class="small text-primary" style="cursor:pointer">Add a personal note to the invitations (optional)</summary>
+                        <div class="invite-message-wrap mt-2">
                             <textarea class="form-control" id="message" name="message" form="bulkInviteForm" rows="3" placeholder="Add a friendly note for the invite email"><%= inviteMessage == null ? "" : escapeHtml(inviteMessage) %></textarea>
                             <button class="<%= iconOnlyRewriteButtonClass() %>" type="button" id="rewriteInviteMessageBtn" aria-label="AI rewrite invite message" title="AI rewrite invite message">
                                 <i class="bi bi-magic"></i>
                             </button>
                         </div>
                         <div class="form-text">Keep your voice; AI can polish it or draft one from the bootcamp motto.</div>
-                    </div>
+                    </details>
 
                     <% List<PastParticipantView> pastParticipants = view == null ? java.util.Collections.<PastParticipantView>emptyList() : view.getPastParticipants(); %>
                     <% if (!pastParticipants.isEmpty()) { %>
@@ -189,9 +189,9 @@
                     <div class="text-muted small mb-3 d-none" data-past-empty>No past participants match. The results below search everyone.</div>
                     <% } %>
 
-                    <h2 class="h5 mb-2 mt-3">Everyone on Frankies Bootcamp</h2>
                     <div data-candidate-results aria-live="polite">
                     <% if (view != null && view.getCandidates() != null && !view.getCandidates().isEmpty()) { %>
+                    <h2 class="h5 mb-2 mt-3">Everyone on Frankies Bootcamp</h2>
                     <div class="list-group">
                         <% for (CompetitionInviteCandidateView candidate : view.getCandidates()) { %>
                         <div class="list-group-item" data-user-id="<%= escapeHtml(candidate.getUserId()) %>">
@@ -228,7 +228,9 @@
                     </div>
                     <% } else { %>
                     <% String typedQuery = view == null || view.getSearchQuery() == null ? "" : view.getSearchQuery().trim(); %>
-                    <div class="alert alert-info mb-0"><%= typedQuery.isEmpty() ? "Type at least 3 letters of a name to search." : (typedQuery.length() < 3 ? "Keep typing: at least 3 letters." : "No one found with that name.") %></div>
+                    <% if (!typedQuery.isEmpty()) { %>
+                    <div class="text-muted small mt-3"><%= typedQuery.length() < 3 ? "Keep typing: at least 3 letters to search everyone." : "No one found with that name." %></div>
+                    <% } %>
                     <% } %>
                     </div>
                 </div>

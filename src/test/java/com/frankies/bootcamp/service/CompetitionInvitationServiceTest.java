@@ -205,6 +205,18 @@ class CompetitionInvitationServiceTest {
     }
 
     @Test
+    void aPastParticipantWhoseSavedNameIsAnEmailAddressIsNeverShownByThatAddress() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.pastRows.add(past("u-eli", "ath-eli", "eli@example.com", "eli@example.com", 3L, "Summer 2026", 300L));
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, new RecordingEmailService());
+
+        List<com.frankies.bootcamp.model.PastParticipantView> people = service.loadAdminPage(9L, null, "ath-admin").getPastParticipants();
+
+        assertEquals(1, people.size());
+        assertEquals("Frankies Bootcamp athlete", people.get(0).displayName());
+    }
+
+    @Test
     void thePastParticipantsListIsEmptyWithoutAnAdminAthlete() throws Exception {
         FakeRepository repository = new FakeRepository();
         repository.pastRows.add(past("u-amy", "ath-amy", "Amy Adams", "amy@example.com", 2L, "Winter 2025", 200L));

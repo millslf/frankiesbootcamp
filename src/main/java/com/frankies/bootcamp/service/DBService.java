@@ -1873,11 +1873,15 @@ public class DBService {
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
                     String displayName = resultSet.getString("display_name");
-                    if (displayName == null || displayName.isBlank()) {
+                    if (displayName == null || displayName.isBlank() || displayName.contains("@")) {
+                        // Some accounts have their email address saved as the display name; never show that to other people.
                         displayName = (resultSet.getString("firstname") == null ? "" : resultSet.getString("firstname"))
                                 + " "
                                 + (resultSet.getString("lastname") == null ? "" : resultSet.getString("lastname"));
                         displayName = displayName.trim();
+                        if (displayName.isEmpty() || displayName.contains("@")) {
+                            displayName = "Frankies Bootcamp athlete";
+                        }
                     }
                     candidates.add(new CompetitionInviteCandidateView(
                             resultSet.getString("user_id"),
