@@ -126,6 +126,11 @@
                                     <button type="submit" class="btn btn-sm btn-outline-dark" data-confirm="End <%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %>?">End competition</button>
                                 </form>
                                 <% } %>
+                                <form method="post" action="<%=pageContextPath%>/app/competitions" class="m-0" data-confirm="Leave <%= com.frankies.bootcamp.util.HtmlText.escape(competition.getName()) %>?" data-loading-submit="true" data-loading-message="Leaving competition...">
+                                    <input type="hidden" name="action" value="leave">
+                                    <input type="hidden" name="competitionId" value="<%= competition.getId() %>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Leave</button>
+                                </form>
                             </div>
                         </li>
                         <% } %>
