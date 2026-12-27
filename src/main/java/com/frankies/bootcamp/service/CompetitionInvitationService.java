@@ -415,7 +415,7 @@ public class CompetitionInvitationService {
         CompetitionInvitationView invitation = repository.findInvitationById(invitationId);
         if (invitation != null && invitation.getInvitedEmail() != null) {
             String inviteUrl = buildInvitationUrl(baseUrl, invitation.getToken());
-            emailService.sendInvitation(invitation.getInvitedEmail(), "You're invited to " + competitionName, buildBody(competitionName, inviteUrl, null));
+            emailService.sendInvitation(invitation.getInvitedEmail(), "You're invited to join " + competitionName + " on Frankies Bootcamp", buildBody(competitionName, inviteUrl, null));
         }
         return invitationId;
     }
@@ -427,7 +427,7 @@ public class CompetitionInvitationService {
             return;
         }
         String inviteUrl = buildInvitationUrl(baseUrl(request), invitation.getToken());
-        emailService.sendInvitation(invitedEmail, "You're invited to " + competition.getName(), buildBody(competition.getName(), inviteUrl, customMessage));
+        emailService.sendInvitation(invitedEmail, "You're invited to join " + competition.getName() + " on Frankies Bootcamp", buildBody(competition.getName(), inviteUrl, customMessage));
     }
 
     public String buildInvitationUrl(String baseUrl, String token) {
@@ -487,11 +487,13 @@ public class CompetitionInvitationService {
 
     private String buildBody(String competitionName, String inviteUrl, String customMessage) {
         StringBuilder body = new StringBuilder();
-        body.append("You have been invited to join ").append(competitionName).append('.');
+        body.append("Hi,\n\nYou have been invited to join ").append(competitionName)
+                .append(" on Frankies Bootcamp, a friendly exercise competition built on Strava. You can accept or decline.");
         if (customMessage != null && !customMessage.isBlank()) {
             body.append("\n\n").append(customMessage.trim());
         }
-        body.append("\n\nOpen this link to continue: ").append(inviteUrl);
+        body.append("\n\nTo see the invitation: ").append(inviteUrl);
+        body.append("\n\nIf you were not expecting this, you can simply ignore this email.\n\nFrankies Bootcamp");
         return body.toString();
     }
 

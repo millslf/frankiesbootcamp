@@ -40,6 +40,7 @@ public class CompetitionInvitationEmailService {
             return false;
         }
 
+        from = withSenderName(from);
         LOG.infof("Sending competition invite email from=%s to=%s domain=%s", from, to, domain);
         Request request = new Request.Builder()
                 .url(apiBaseUrl.replaceAll("/+$", "") + "/v3/" + domain + "/messages")
@@ -65,6 +66,14 @@ public class CompetitionInvitationEmailService {
             LOG.errorf(e, "Competition invite email IO failure from=%s to=%s domain=%s", from, to, domain);
             throw new RuntimeException("Unable to send invitation email via Mailgun", e);
         }
+    }
+
+    /** A bare address shows up in the inbox as "invitations"; a name makes it look like mail from someone real. */
+    static String withSenderName(String from) {
+        if (from == null || from.contains("<")) {
+            return from;
+        }
+        return "Frankies Bootcamp <" + from.trim() + ">";
     }
 
     private String firstNonBlank(String... values) {
