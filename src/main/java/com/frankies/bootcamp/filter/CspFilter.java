@@ -45,6 +45,7 @@ public class CspFilter implements Filter {
                 + "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; "
                 + "img-src 'self' data: https:; "
                 + "connect-src 'self'; "
+                + "worker-src 'self'; manifest-src 'self'; "
                 + "object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
     }
 

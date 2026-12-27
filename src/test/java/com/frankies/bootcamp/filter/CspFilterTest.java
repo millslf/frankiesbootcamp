@@ -14,6 +14,8 @@ class CspFilterTest {
         assertFalse(policy.contains("'unsafe-eval'"));
         assertTrue(policy.contains("object-src 'none'"));
         assertTrue(policy.contains("base-uri 'self'"));
+        assertTrue(policy.contains("worker-src 'self'"), "the installable app needs its service worker");
+        assertTrue(policy.contains("manifest-src 'self'"));
     }
 
     @Test

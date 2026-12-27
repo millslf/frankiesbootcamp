@@ -162,6 +162,10 @@
                             <i class="bi bi-box-arrow-in-right me-1"></i> Login
                         </a>
 
+                        <button id="installAppBtn" class="btn btn-outline-primary mb-2 d-none" type="button">
+                            <i class="bi bi-phone me-1"></i> Install app
+                        </button>
+
                         <div class="text-uppercase small text-muted mt-3 mb-2">Competition</div>
                         <% if (headerAuthUser != null && !headerActiveCompetitions.isEmpty()) { %>
                         <div class="dropdown competition-dropdown mb-2">

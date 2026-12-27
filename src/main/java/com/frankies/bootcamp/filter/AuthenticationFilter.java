@@ -17,7 +17,8 @@ public class AuthenticationFilter implements Filter {
     private static final Set<String> PUBLIC_PATHS = Set.of(
             "/", "/index.jsp", "/privacy", "/privacy.jsp", "/terms", "/terms.jsp", "/scoring", "/scoring.jsp",
             "/login", "/logout", "/join", "/join.jsp", "/invite", "/error.jsp", "/api/strava/webhook",
-            "/auth/external/login", "/auth/external/callback", "/app/whoami.jsp"
+            "/auth/external/login", "/auth/external/callback", "/app/whoami.jsp",
+            "/manifest.jsp", "/offline.html"
     );
 
     @Inject
