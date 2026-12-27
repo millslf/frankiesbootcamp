@@ -114,6 +114,13 @@
         }
         .past-participants { max-height: 60vh; overflow-y: auto; }
         .min-w-0 { min-width: 0; }
+        .email-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-height: 3rem; cursor: text; }
+        .email-chips:focus-within { border-color: #86b7fe; box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .25); }
+        .email-chips-input { flex: 1 1 12rem; min-width: 8rem; border: 0; outline: 0; padding: .2rem 0; background: transparent; }
+        .email-chip { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .2rem .35rem .2rem .7rem; border-radius: 999px; background: #e7f1ff; color: #0a3c8a; border: 1px solid #b6d4fe; font-size: .9rem; }
+        .email-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .email-chip button { border: 0; background: rgba(10, 60, 138, .12); color: inherit; border-radius: 50%; width: 1.4rem; height: 1.4rem; line-height: 1; padding: 0; flex-shrink: 0; }
+        .email-chip button:hover { background: rgba(10, 60, 138, .25); }
     </style>
 </head>
 <body class="bg-light">
@@ -250,6 +257,11 @@
                         <div class="mb-3">
                             <label class="form-label" for="emails">Email addresses</label>
                             <textarea class="form-control" id="emails" name="emails" rows="3" placeholder="comma, newline, or semicolon separated emails"></textarea>
+                            <div class="form-control email-chips d-none" data-email-chips>
+                                <input class="email-chips-input" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type or paste an email address" aria-label="Email address">
+                            </div>
+                            <div class="form-text text-danger d-none" data-email-chips-error role="alert"></div>
+                            <div class="form-text d-none" data-email-chips-help>Press Enter, comma or space after each address. Tap the x to remove one.</div>
                         </div>
                         <button class="btn btn-primary" type="submit">Send invitations</button>
                     </form>
@@ -547,6 +559,95 @@
         } else {
             initRewriteInviteMessage();
         }
+    })();
+
+    // Email addresses as removable bubbles. The plain textarea stays as the real form field (and the fallback without JavaScript).
+    (function emailChips() {
+        const box = document.querySelector('[data-email-chips]');
+        const textarea = document.getElementById('emails');
+        if (!box || !textarea) { return; }
+        const form = textarea.form;
+        const input = box.querySelector('input');
+        const errorBox = document.querySelector('[data-email-chips-error]');
+        const help = document.querySelector('[data-email-chips-help]');
+        const valid = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/;
+        const emails = [];
+
+        textarea.classList.add('d-none');
+        box.classList.remove('d-none');
+        help.classList.remove('d-none');
+
+        function showError(text) {
+            errorBox.textContent = text || '';
+            errorBox.classList.toggle('d-none', !text);
+        }
+        function sync() {
+            textarea.value = emails.join(', ');
+        }
+        function addChip(email) {
+            if (emails.some((e) => e.toLowerCase() === email.toLowerCase())) { return; }
+            emails.push(email);
+            const chip = document.createElement('span');
+            chip.className = 'email-chip';
+            chip.dataset.email = email;
+            const label = document.createElement('span');
+            label.textContent = email;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.setAttribute('aria-label', 'Remove ' + email);
+            remove.textContent = '×';
+            remove.addEventListener('click', function () {
+                const at = emails.indexOf(email);
+                if (at >= 0) { emails.splice(at, 1); }
+                chip.remove();
+                sync();
+                input.focus();
+            });
+            chip.append(label, remove);
+            box.insertBefore(chip, input);
+            sync();
+        }
+        // Turns what is typed or pasted into bubbles; anything that is not an email stays in the box so it can be fixed.
+        function commit() {
+            const tokens = input.value.split(/[\s,;]+/).filter(Boolean);
+            if (tokens.length === 0) { input.value = ''; showError(''); return true; }
+            const bad = [];
+            tokens.forEach((token) => {
+                // Accept pasted mail links too: mailto:name@example.com?subject=... becomes name@example.com
+                const clean = token.replace(/^<|>$/g, '').replace(/^mailto:/i, '').replace(/\?.*$/, '').replace(/^<|>$/g, '');
+                if (valid.test(clean)) { addChip(clean); } else { bad.push(token); }
+            });
+            input.value = bad.join(' ');
+            showError(bad.length > 0 ? '"' + bad[0] + '" does not look like an email address. Fix it, or clear it.' : '');
+            return bad.length === 0;
+        }
+
+        box.addEventListener('click', function () { input.focus(); });
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ',' || event.key === ';' || event.key === ' ') {
+                if (input.value.trim() === '') {
+                    event.preventDefault();   // Enter in this box never sends the form; use the button
+                    return;
+                }
+                event.preventDefault();
+                commit(true);
+            } else if (event.key === 'Backspace' && input.value === '' && emails.length > 0) {
+                const last = box.querySelectorAll('.email-chip');
+                last[last.length - 1].querySelector('button').click();
+            }
+        });
+        input.addEventListener('paste', function () { setTimeout(function () { commit(true); }, 0); });
+        input.addEventListener('input', function () { if (/[\s,;]/.test(input.value)) { commit(true); } else { showError(''); } });
+        input.addEventListener('blur', function () { commit(true); });
+        form.addEventListener('submit', function (event) {
+            const ok = commit(true);
+            if (!ok) { event.preventDefault(); return; }
+            if (emails.length === 0) {
+                event.preventDefault();
+                showError('Add at least one email address first.');
+                input.focus();
+            }
+        });
     })();
 </script>
 </body>
