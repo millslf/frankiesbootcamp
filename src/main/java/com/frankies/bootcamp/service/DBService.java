@@ -331,6 +331,48 @@ public class DBService {
                             "CONSTRAINT fk_auth_identity_user FOREIGN KEY (user_id) REFERENCES app_users(id)" +
                             ")"
             );
+
+            // People an admin has hidden from their own "past participants" list (it changes nothing for the hidden person).
+            statement.execute(
+                    "CREATE TABLE IF NOT EXISTS past_participant_hidden (" +
+                            "owner_athlete_id VARCHAR(50) NOT NULL, " +
+                            "hidden_user_id VARCHAR(50) NOT NULL, " +
+                            "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+                            "PRIMARY KEY (owner_athlete_id, hidden_user_id)" +
+                            ")"
+            );
+        }
+    }
+
+    public java.util.Set<String> listHiddenPastParticipantIds(String ownerAthleteId) throws SQLException {
+        java.util.Set<String> hidden = new java.util.HashSet<>();
+        try (Connection connection = ds.getConnection();
+             PreparedStatement statement = connection.prepareStatement("SELECT hidden_user_id FROM past_participant_hidden WHERE owner_athlete_id = ?")) {
+            statement.setString(1, ownerAthleteId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    hidden.add(resultSet.getString(1));
+                }
+            }
+        }
+        return hidden;
+    }
+
+    public void hidePastParticipant(String ownerAthleteId, String hiddenUserId) throws SQLException {
+        try (Connection connection = ds.getConnection();
+             PreparedStatement statement = connection.prepareStatement("INSERT IGNORE INTO past_participant_hidden (owner_athlete_id, hidden_user_id) VALUES (?, ?)")) {
+            statement.setString(1, ownerAthleteId);
+            statement.setString(2, hiddenUserId);
+            statement.executeUpdate();
+        }
+    }
+
+    public void restorePastParticipant(String ownerAthleteId, String hiddenUserId) throws SQLException {
+        try (Connection connection = ds.getConnection();
+             PreparedStatement statement = connection.prepareStatement("DELETE FROM past_participant_hidden WHERE owner_athlete_id = ? AND hidden_user_id = ?")) {
+            statement.setString(1, ownerAthleteId);
+            statement.setString(2, hiddenUserId);
+            statement.executeUpdate();
         }
     }
 
@@ -1179,6 +1221,7 @@ public class DBService {
                 executeDelete(connection, "DELETE FROM athlete_profile_blurb WHERE athlete_id = ?", athleteId);
                 executeDelete(connection, "DELETE FROM athlete_audit_log WHERE athlete_id = ?", athleteId);
                 executeDelete(connection, "DELETE FROM competition_creation_log WHERE athlete_id = ?", athleteId);
+                executeDelete(connection, "DELETE FROM past_participant_hidden WHERE owner_athlete_id = ? OR hidden_user_id = ?", athleteId, userId == null ? "" : userId);
 
                 // 5. Invitations sent by them or to them, and the log of invitation emails.
                 if (userId != null && !userId.isBlank()) {

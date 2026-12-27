@@ -43,9 +43,28 @@ const check = (c, p, f) => (c ? ok(p) : bad(f));
   await page.waitForTimeout(200);
   check((await page.locator('[data-past-row]:visible').count()) >= 1, 'typing part of a name shows the match again', 'match did not come back');
 
+  // Hide a person from my own list, and restore them.
+  await page.fill('form[data-candidate-search] input[name="q"]', '');
+  await page.waitForTimeout(300);
+  const rowsBefore = await page.locator('[data-past-row]').count();
+  if (rowsBefore > 0) {
+    const nav0 = navigations;
+    await page.locator('[data-past-row] form[data-hide-form] button').first().click();
+    await page.waitForTimeout(800);
+    check((await page.locator('[data-past-row]').count()) === rowsBefore - 1, 'the x removes the person from the list', 'row still there');
+    check(navigations === nav0, 'hiding does not reload the page', 'page reloaded when hiding');
+    await page.reload();
+    check((await page.locator('[data-hidden-list] li').count()) >= 1, 'after a reload they are under Hidden', 'no Hidden list');
+    await page.locator('[data-hidden-list] summary').click();
+    await page.locator('[data-hidden-list] button:has-text("Restore")').first().click();
+    await page.waitForLoadState('load');
+    check((await page.locator('[data-past-row]').count()) === rowsBefore, 'Restore brings them back', 'not restored');
+  } else {
+    bad('no past participant row to hide in this check');
+  }
   const before = navigations;
   const row = page.locator('[data-past-row]:visible').first();
-  await row.locator('button[type=submit]').click();
+  await row.locator('form[data-invite-form] button[type=submit]').click();
   await page.waitForSelector('[data-past-row]:visible .badge:has-text("Invited")', { timeout: 8000 }).catch(() => {});
   check((await page.locator('.badge:has-text("Invited")').count()) >= 1, 'the row now says Invited ✓', 'no Invited badge');
   check(navigations === before, 'the page did not reload', 'the page reloaded');

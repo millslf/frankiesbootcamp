@@ -68,6 +68,22 @@ public class AuthSessionService {
         session.setAttribute(LAST_VIEWED_COMPETITION_ID_SESSION_KEY, competitionId);
     }
 
+    /** Forgets a competition (selected and last viewed) once it has ended, so the dashboard stops showing it. */
+    public void forgetCompetition(HttpServletRequest request, long competitionId) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return;
+        }
+        Long selected = getSelectedCompetitionId(request);
+        if (selected != null && selected == competitionId) {
+            session.removeAttribute(SELECTED_COMPETITION_ID_SESSION_KEY);
+        }
+        Long lastViewed = getLastViewedCompetitionId(request);
+        if (lastViewed != null && lastViewed == competitionId) {
+            session.removeAttribute(LAST_VIEWED_COMPETITION_ID_SESSION_KEY);
+        }
+    }
+
     public boolean hasSelectedCompetition(HttpServletRequest request) {
         return getSelectedCompetitionId(request) != null;
     }

@@ -42,6 +42,9 @@ public class CompetitionInvitationService {
         List<CompetitionInviteCandidateView> searchInviteCandidates(long competitionId, String query) throws SQLException;
         List<com.frankies.bootcamp.model.PastParticipantRow> listPastParticipantRows(long competitionId, String athleteId) throws SQLException;
         com.frankies.bootcamp.model.UserContact findUserContact(String userId) throws SQLException;
+        java.util.Set<String> listHiddenPastParticipantIds(String ownerAthleteId) throws SQLException;
+        void hidePastParticipant(String ownerAthleteId, String hiddenUserId) throws SQLException;
+        void restorePastParticipant(String ownerAthleteId, String hiddenUserId) throws SQLException;
         void acceptInvitation(long invitationId, String athleteId, double startingGoal) throws SQLException;
         void declineInvitation(long invitationId) throws SQLException;
         boolean deleteInvitation(long invitationId) throws SQLException;
@@ -95,6 +98,21 @@ public class CompetitionInvitationService {
             @Override
             public List<CompetitionInvitationView> listPendingInvitationsForUser(String userId, String email, String athleteId) throws SQLException {
                 return dbService.listPendingCompetitionInvitationsForUser(userId, email, athleteId);
+            }
+
+            @Override
+            public java.util.Set<String> listHiddenPastParticipantIds(String ownerAthleteId) throws SQLException {
+                return dbService.listHiddenPastParticipantIds(ownerAthleteId);
+            }
+
+            @Override
+            public void hidePastParticipant(String ownerAthleteId, String hiddenUserId) throws SQLException {
+                dbService.hidePastParticipant(ownerAthleteId, hiddenUserId);
+            }
+
+            @Override
+            public void restorePastParticipant(String ownerAthleteId, String hiddenUserId) throws SQLException {
+                dbService.restorePastParticipant(ownerAthleteId, hiddenUserId);
             }
 
             @Override
@@ -193,9 +211,14 @@ public class CompetitionInvitationService {
         List<CompetitionInviteCandidateView> candidates = query == null || query.trim().length() < MIN_SEARCH_LETTERS
                 ? List.of()
                 : repository.searchInviteCandidates(competitionId, query.trim());
-        List<com.frankies.bootcamp.model.PastParticipantView> past = adminAthleteId == null || adminAthleteId.isBlank()
-                ? List.of()
-                : pastParticipants(competitionId, adminAthleteId, accepted, pending);
+        List<com.frankies.bootcamp.model.PastParticipantView> past = new java.util.ArrayList<>();
+        List<com.frankies.bootcamp.model.PastParticipantView> hiddenPast = new java.util.ArrayList<>();
+        if (adminAthleteId != null && !adminAthleteId.isBlank()) {
+            java.util.Set<String> hiddenIds = repository.listHiddenPastParticipantIds(adminAthleteId);
+            for (com.frankies.bootcamp.model.PastParticipantView person : pastParticipants(competitionId, adminAthleteId, accepted, pending)) {
+                (hiddenIds.contains(person.userId()) ? hiddenPast : past).add(person);
+            }
+        }
         return new CompetitionInvitationPageView(
                 competitionId,
                 competition == null ? "Competition" : competition.getName(),
@@ -203,10 +226,26 @@ public class CompetitionInvitationService {
                 pending,
                 candidates,
                 past,
+                hiddenPast,
                 query,
                 null,
                 null
         );
+    }
+
+    /** Takes someone off the admin's own past participants list. It only affects that admin's list. */
+    public void hidePastParticipant(String adminAthleteId, String userId) throws SQLException {
+        if (adminAthleteId == null || adminAthleteId.isBlank() || userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("Choose a person to hide.");
+        }
+        repository.hidePastParticipant(adminAthleteId, userId);
+    }
+
+    public void restorePastParticipant(String adminAthleteId, String userId) throws SQLException {
+        if (adminAthleteId == null || adminAthleteId.isBlank() || userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("Choose a person to restore.");
+        }
+        repository.restorePastParticipant(adminAthleteId, userId);
     }
 
     private List<com.frankies.bootcamp.model.PastParticipantView> pastParticipants(long competitionId,

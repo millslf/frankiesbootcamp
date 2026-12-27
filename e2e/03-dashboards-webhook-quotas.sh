@@ -23,6 +23,8 @@ ALICE=9000001
 echo "competition: $COMP   alice strava id: $ALICE"
 
 echo "== 12. Dashboard tabs render with real (generated) data"
+# Scenario 2 deleted the competition Alice had selected, which now (correctly) clears the selection; pick hers again.
+code -b $A -c $A "$B/app/select-competition?competitionId=$COMP" >/dev/null
 for tab in AthleteHistory LeaderBoard HonourRoll AthleteSummary Insights; do
   c=$(code -b $A -c $A "$B/app/$tab"); len=$(wc -c < $T/out.html)
   if [ "$c" = 200 ] && [ "$len" -gt 300 ]; then ok "/app/$tab -> 200 ($len bytes)"; else bad "/app/$tab -> $c ($len bytes)"; fi

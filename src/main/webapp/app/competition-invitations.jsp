@@ -162,7 +162,7 @@
 
                     <% List<PastParticipantView> pastParticipants = view == null ? java.util.Collections.<PastParticipantView>emptyList() : view.getPastParticipants(); %>
                     <% if (!pastParticipants.isEmpty()) { %>
-                    <h2 class="h5 mb-2">Past participants <span class="text-muted fw-normal small">(<%= pastParticipants.size() %>)</span></h2>
+                    <h2 class="h5 mb-2">Past participants <span class="text-muted fw-normal small" data-past-count>(<%= pastParticipants.size() %>)</span></h2>
                     <div class="list-group past-participants mb-2" data-past-list>
                         <% for (PastParticipantView person : pastParticipants) { %>
                         <div class="list-group-item d-flex align-items-center justify-content-between gap-2" data-past-row data-user-id="<%= escapeHtml(person.userId()) %>" data-search="<%= escapeHtml((person.displayName() + " " + person.location()).toLowerCase()) %>">
@@ -183,17 +183,45 @@
                                     <% } %>
                                 </div>
                             </div>
-                            <form method="post" action="<%=pageContextPath%>/app/competition-invitations" data-invite-form="candidate" class="flex-shrink-0">
-                                <input type="hidden" name="action" value="inviteCandidate">
-                                <input type="hidden" name="competitionId" value="<%= view.getCompetitionId() %>">
-                                <input type="hidden" name="invitedUserId" value="<%= escapeHtml(person.userId()) %>">
-                                <input type="hidden" name="message" value="">
-                                <button class="btn btn-sm btn-primary" type="submit">Invite</button>
-                            </form>
+                            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                <form method="post" action="<%=pageContextPath%>/app/competition-invitations" data-invite-form="candidate" class="m-0">
+                                    <input type="hidden" name="action" value="inviteCandidate">
+                                    <input type="hidden" name="competitionId" value="<%= view.getCompetitionId() %>">
+                                    <input type="hidden" name="invitedUserId" value="<%= escapeHtml(person.userId()) %>">
+                                    <input type="hidden" name="message" value="">
+                                    <button class="btn btn-sm btn-primary" type="submit">Invite</button>
+                                </form>
+                                <form method="post" action="<%=pageContextPath%>/app/competition-invitations" data-hide-form class="m-0">
+                                    <input type="hidden" name="action" value="hidePastParticipant">
+                                    <input type="hidden" name="competitionId" value="<%= view.getCompetitionId() %>">
+                                    <input type="hidden" name="userId" value="<%= escapeHtml(person.userId()) %>">
+                                    <button class="btn btn-sm btn-link text-secondary px-1" type="submit" title="Hide from my list" aria-label="Hide <%= escapeHtml(person.displayName()) %> from my list"><i class="bi bi-x-lg"></i></button>
+                                </form>
+                            </div>
                         </div>
                         <% } %>
                     </div>
                     <div class="text-muted small mb-3 d-none" data-past-empty>No past participants match. Anyone else on Frankies Bootcamp shows up below; not there? <a href="#inviteByEmail">Invite them by email</a>.</div>
+                    <div class="text-success small mb-2 d-none" data-hidden-note role="status">Hidden from your list. You can bring them back under "Hidden" the next time you open this page.</div>
+                    <% } %>
+                    <% List<PastParticipantView> hiddenPast = view == null ? java.util.Collections.<PastParticipantView>emptyList() : view.getHiddenPastParticipants(); %>
+                    <% if (!hiddenPast.isEmpty()) { %>
+                    <details class="mb-3" data-hidden-list>
+                        <summary class="small text-secondary" style="cursor:pointer">Hidden from your list (<%= hiddenPast.size() %>)</summary>
+                        <ul class="list-group mt-2">
+                            <% for (PastParticipantView person : hiddenPast) { %>
+                            <li class="list-group-item d-flex align-items-center justify-content-between gap-2">
+                                <span class="text-truncate"><%= escapeHtml(person.displayName()) %><% if (!person.location().isBlank()) { %> <span class="text-muted small">&middot; <%= escapeHtml(person.location()) %></span><% } %></span>
+                                <form method="post" action="<%=pageContextPath%>/app/competition-invitations" class="m-0 flex-shrink-0">
+                                    <input type="hidden" name="action" value="restorePastParticipant">
+                                    <input type="hidden" name="competitionId" value="<%= view.getCompetitionId() %>">
+                                    <input type="hidden" name="userId" value="<%= escapeHtml(person.userId()) %>">
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Restore</button>
+                                </form>
+                            </li>
+                            <% } %>
+                        </ul>
+                    </details>
                     <% } %>
 
                     <div data-candidate-results aria-live="polite">
@@ -516,6 +544,35 @@
             if (results && window.MutationObserver) { new MutationObserver(hidePastInResults).observe(results, { childList: true }); }
             filterPast();
             hidePastInResults();
+
+            // The small x: take the person off this admin's own list (nothing changes for them), without a page reload.
+            document.addEventListener('submit', function (event) {
+                const form = event.target;
+                if (!form || !form.matches || !form.matches('form[data-hide-form]') || !window.fetch) { return; }
+                event.preventDefault();
+                const row = form.closest('[data-past-row]');
+                const button = form.querySelector('button[type="submit"]');
+                if (button) { button.disabled = true; }
+                fetch(form.getAttribute('action'), {
+                    method: 'POST',
+                    credentials: 'include',
+                    loadingOverlay: false,
+                    headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
+                    body: new URLSearchParams(new FormData(form))
+                })
+                    .then(function (response) { return response.json(); })
+                    .then(function (data) {
+                        if (!data || !data.ok) { throw new Error('failed'); }
+                        if (row) { row.remove(); }
+                        const left = pastList ? pastList.querySelectorAll('[data-past-row]').length : 0;
+                        const count = document.querySelector('[data-past-count]');
+                        if (count) { count.textContent = '(' + left + ')'; }
+                        const note = document.querySelector('[data-hidden-note]');
+                        if (note) { note.classList.remove('d-none'); }
+                        filterPast();
+                    })
+                    .catch(function () { if (button) { button.disabled = false; } });
+            });
 
             document.addEventListener('submit', function (event) {
                 const form = event.target;

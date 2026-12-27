@@ -92,6 +92,8 @@ public class ManageCompetitionsServlet extends BootcampServlet {
                     return;
                 }
                 dbService.endCompetition(competitionId, athlete.getId());
+                // The ended competition must not stay selected: the dashboard would keep showing it instead of the "no active competitions" page.
+                authSessionService.forgetCompetition(request, competitionId);
             } else if ("delete".equals(action)) {
                 if (!dbService.isCompetitionAdmin(competitionId, athlete.getId())) {
                     response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only competition admins can delete a competition.");
@@ -103,6 +105,7 @@ public class ManageCompetitionsServlet extends BootcampServlet {
                     return;
                 }
                 dbService.deleteCompetition(competitionId, athlete.getId());
+                authSessionService.forgetCompetition(request, competitionId);
             } else if ("join".equals(action)) {
                 competitionSetupService.joinCompetition(athlete, request.getParameter("competitionId"), request.getParameter("joinStartingGoal"));
                 authSessionService.setSelectedCompetitionId(request, competitionId);

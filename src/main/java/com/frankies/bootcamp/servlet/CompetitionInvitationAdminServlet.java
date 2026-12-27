@@ -87,6 +87,21 @@ public class CompetitionInvitationAdminServlet extends BootcampServlet {
                 inviteCandidateAsJson(req, resp, competitionId, athlete);
                 return;
             }
+            if ("hidePastParticipant".equals(action) || "restorePastParticipant".equals(action)) {
+                boolean hide = "hidePastParticipant".equals(action);
+                if (hide) {
+                    competitionInvitationService.hidePastParticipant(athlete.getId(), req.getParameter("userId"));
+                } else {
+                    competitionInvitationService.restorePastParticipant(athlete.getId(), req.getParameter("userId"));
+                }
+                if ("fetch".equals(req.getHeader("X-Requested-With"))) {
+                    resp.setContentType("application/json; charset=UTF-8");
+                    resp.getWriter().write("{\"ok\":true}");
+                } else {
+                    resp.sendRedirect(req.getContextPath() + "/app/competition-invitations?competitionId=" + competitionId);
+                }
+                return;
+            }
             String feedback = null;
             String error = null;
 

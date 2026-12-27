@@ -217,6 +217,31 @@ class CompetitionInvitationServiceTest {
     }
 
     @Test
+    void anAdminCanHideAndRestorePeopleOnTheirOwnPastParticipantsListOnly() throws Exception {
+        FakeRepository repository = new FakeRepository();
+        repository.pastRows.add(past("u-amy", "ath-amy", "Amy Adams", "amy@example.com", 2L, "Winter 2025", 200L));
+        repository.pastRows.add(past("u-bob", "ath-bob", "Bob Brown", "bob@example.com", 2L, "Winter 2025", 200L));
+        CompetitionInvitationService service = new CompetitionInvitationService(repository, new RecordingEmailService());
+
+        service.hidePastParticipant("ath-admin", "u-amy");
+
+        var mine = service.loadAdminPage(9L, null, "ath-admin");
+        assertEquals(List.of("Bob Brown"), mine.getPastParticipants().stream().map(com.frankies.bootcamp.model.PastParticipantView::displayName).toList());
+        assertEquals(List.of("Amy Adams"), mine.getHiddenPastParticipants().stream().map(com.frankies.bootcamp.model.PastParticipantView::displayName).toList());
+        // another admin who shared the same competition still sees Amy: hiding is per person who hid her
+        var someoneElse = service.loadAdminPage(9L, null, "ath-other-admin");
+        assertEquals(2, someoneElse.getPastParticipants().size());
+        assertTrue(someoneElse.getHiddenPastParticipants().isEmpty());
+
+        service.restorePastParticipant("ath-admin", "u-amy");
+
+        var restored = service.loadAdminPage(9L, null, "ath-admin");
+        assertEquals(2, restored.getPastParticipants().size());
+        assertTrue(restored.getHiddenPastParticipants().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> service.hidePastParticipant("ath-admin", " "));
+    }
+
+    @Test
     void thePastParticipantsListIsEmptyWithoutAnAdminAthlete() throws Exception {
         FakeRepository repository = new FakeRepository();
         repository.pastRows.add(past("u-amy", "ath-amy", "Amy Adams", "amy@example.com", 2L, "Winter 2025", 200L));
@@ -389,6 +414,23 @@ class CompetitionInvitationServiceTest {
         @Override
         public com.frankies.bootcamp.model.UserContact findUserContact(String userId) {
             return contacts.get(userId);
+        }
+
+        private final Map<String, java.util.Set<String>> hiddenByOwner = new HashMap<>();
+
+        @Override
+        public java.util.Set<String> listHiddenPastParticipantIds(String ownerAthleteId) {
+            return hiddenByOwner.getOrDefault(ownerAthleteId, java.util.Set.of());
+        }
+
+        @Override
+        public void hidePastParticipant(String ownerAthleteId, String hiddenUserId) {
+            hiddenByOwner.computeIfAbsent(ownerAthleteId, key -> new java.util.HashSet<>()).add(hiddenUserId);
+        }
+
+        @Override
+        public void restorePastParticipant(String ownerAthleteId, String hiddenUserId) {
+            hiddenByOwner.getOrDefault(ownerAthleteId, new java.util.HashSet<>()).remove(hiddenUserId);
         }
 
         @Override
