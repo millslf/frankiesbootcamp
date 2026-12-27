@@ -186,7 +186,7 @@
                         </div>
                         <% } %>
                     </div>
-                    <div class="text-muted small mb-3 d-none" data-past-empty>No past participants match. The results below search everyone.</div>
+                    <div class="text-muted small mb-3 d-none" data-past-empty>No past participants match. Anyone else on Frankies Bootcamp shows up below; not there? <a href="#inviteByEmail">Invite them by email</a>.</div>
                     <% } %>
 
                     <div data-candidate-results aria-live="polite">
@@ -229,14 +229,18 @@
                     <% } else { %>
                     <% String typedQuery = view == null || view.getSearchQuery() == null ? "" : view.getSearchQuery().trim(); %>
                     <% if (!typedQuery.isEmpty()) { %>
-                    <div class="text-muted small mt-3"><%= typedQuery.length() < 3 ? "Keep typing: at least 3 letters to search everyone." : "No one found with that name." %></div>
+                    <% if (typedQuery.length() < 3) { %>
+                    <div class="text-muted small mt-3">Keep typing: at least 3 letters to search everyone.</div>
+                    <% } else { %>
+                    <div class="text-muted small mt-3">No one found with that name. Not on Frankies Bootcamp yet? <a href="#inviteByEmail">Invite them by email instead</a>.</div>
+                    <% } %>
                     <% } %>
                     <% } %>
                     </div>
                 </div>
             </div>
 
-            <div class="card shadow-sm border-0 mb-4">
+            <div class="card shadow-sm border-0 mb-4" id="inviteByEmail">
                 <div class="card-body p-4">
                     <h2 class="h5 mb-1">Invite someone who is not on Frankies Bootcamp yet</h2>
                     <p class="text-muted small mb-3">Type their email address and they get an invitation to sign up and join.</p>
