@@ -119,6 +119,21 @@ class PersistentActivityProcessServiceTest {
     }
 
     @Test
+    void aCompetitionThatHasNotStartedMakesNoStravaRequest() throws Exception {
+        BootcampAthlete athlete = createAthlete("athlete-upcoming", "Up", "Coming", 20.0);
+        long start = java.time.Instant.now().getEpochSecond() + (10L * BootcampConstants.WEEK_IN_SECONDS);
+        FakeDBService db = new FakeDBService(List.of(athlete));
+        db.competitionConfigsByCompetitionAthleteId.put(1L, new DBService.CompetitionAthleteConfig(7L, 20.0, start, start + (50L * BootcampConstants.WEEK_IN_SECONDS), "Australia/Sydney"));
+        FakeStravaService strava = new FakeStravaService(List.of());
+        PersistentActivityProcessService service = new TestPersistentActivityProcessService(db, strava, 24);
+
+        service.rebuildAthleteStateForCompetition(athlete, 1L);
+
+        assertEquals(0, strava.fetchCalls);
+        assertEquals(0, db.replacedCompetitionStates.size());
+    }
+
+    @Test
     void rebuildSortsStravaActivitiesBeforeAssigningWeeks() throws Exception {
         BootcampAthlete athlete = createAthlete("athlete-unsorted", "Sort", "Runner", 20.0);
         long start = BootcampConstants.START_TIMESTAMP;

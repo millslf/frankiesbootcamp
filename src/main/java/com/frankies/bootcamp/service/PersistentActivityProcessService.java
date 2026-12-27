@@ -175,12 +175,18 @@ public class PersistentActivityProcessService {
         Long latestEnd = Long.MIN_VALUE;
         for (Long competitionAthleteId : competitionAthleteIds) {
             DBService.CompetitionAthleteConfig config = getCompetitionAthleteConfig(competitionAthleteId);
+            if (config.startTimestamp() > Instant.now().getEpochSecond()) {
+                continue;   // an upcoming competition adds nothing to fetch (and would push the request into the future)
+            }
             earliestStart = Math.min(earliestStart, config.startTimestamp());
             if (config.endTimestamp() == null || latestEnd == null) {
                 latestEnd = null;
             } else {
                 latestEnd = Math.max(latestEnd, config.endTimestamp());
             }
+        }
+        if (earliestStart == Long.MAX_VALUE) {
+            return List.of();   // every competition is still upcoming
         }
         return stravaService.getAthleteActivitiesForPeriod(earliestStart, latestEnd, athlete.getAccessToken());
     }
@@ -205,6 +211,13 @@ public class PersistentActivityProcessService {
         long startTimestamp = competitionConfig.startTimestamp();
         Long endTimestamp = competitionConfig.endTimestamp();
         double startingGoal = competitionConfig.startingGoal();
+        if (startTimestamp > Instant.now().getEpochSecond()) {
+            // Not started yet: there is nothing to count, and Strava refuses a request whose "after" date is in the future (HTTP 400).
+            LOG.info("Competition for athlete " + refreshedAthlete.getId() + " has not started yet; no Strava request made.");
+            PerformanceResponse notStarted = new PerformanceResponse();
+            notStarted.setAthlete(refreshedAthlete);
+            return notStarted;
+        }
         Set<Integer> sickWeeks = getCompetitionSickWeeks(competitionAthleteId);
         List<StravaActivityResponse> activities = prefetchedActivities != null
                 ? prefetchedActivities
